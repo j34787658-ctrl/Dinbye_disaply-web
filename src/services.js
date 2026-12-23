@@ -1,3 +1,4 @@
+import { cleanVisual } from "./visual.js";
 import { cleanV, sha } from "./operations.js";
 // Additional tables are independent of V1 data. No ALTER or DROP on upgrade.
 export const extraSchema = [
@@ -220,6 +221,7 @@ export function config(x, str, picture, fail) {
       noindex: val.noindex === true,
     };
   }
+  if (x.visual) v.visual = cleanVisual(x.visual, str, picture, fail);
   v.v3 = cleanV(x.v3, str, picture, fail);
   return v;
 }

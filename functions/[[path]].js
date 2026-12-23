@@ -1,3 +1,5 @@
+import { designShell } from "../src/visual.js";
+import { designAPI } from "../src/designer.js";
 import { publicOrigin, robotRules, sitemap } from "../src/search.js";
 import {
   schema3,
@@ -280,6 +282,7 @@ async function handle({ request: r, env, waitUntil }) {
   if (!post && !["GET", "HEAD"].includes(r.method)) fail(405);
   if (post && r.headers.get("Origin") !== u.origin)
     fail(403, "来源不匹配", "Please submit from this site.");
+  if (p === "/admin/edit") return out(designShell);
   if (p === "/admin") return out(adminPage);
   const origin = publicOrigin(env, u);
   if (p === "/robots.txt")
@@ -743,6 +746,29 @@ async function handle({ request: r, env, waitUntil }) {
     ).first());
   if (!who) fail(401, "请登录后台");
   const { role, actor } = who;
+  if (["/api/visual", "/api/visual-access"].includes(p)) {
+    if (role !== "admin" && role !== "editor") fail(403, "权限不足");
+    const response = await designAPI({
+      r,
+      u,
+      p,
+      db,
+      query,
+      actor,
+      role,
+      json,
+      fail,
+      clean,
+      str,
+      picture,
+      digest,
+      merge,
+      env,
+    });
+    if (post && response.ok && response.headers.get("X-Visual-Published"))
+      await report(query, actor, "发布前台修改", region);
+    return response;
+  }
   if (post || p === "/api/export" || p.startsWith("/api/files/")) {
     const b =
       post && r.headers.get("content-type")?.includes("json")
@@ -964,6 +990,13 @@ async function handle({ request: r, env, waitUntil }) {
     )
       fail();
     const values = items.map((v) => clean(kind, v));
+    if (kind === "options") {
+      const existing = (await data()).options;
+      for (const val of values) {
+        if (existing.visual) val.visual = existing.visual;
+        else delete val.visual;
+      }
+    }
     if (kind === "options" && role === "admin") {
       const old = (await data()).options.v3 || {};
       for (const val of values) {

@@ -14,24 +14,88 @@ document.onclick = (ev) => {
 };
 $("#find").onclick = () => $("#lookup").showModal();
 $("#close").onclick = () => $("#lookup").close();
-if ($(".hero")) {
+if ($(".hero .slide")) {
+  const hero = $(".hero"),
+    slides = [...hero.querySelectorAll(".slide")],
+    pause = hero.querySelector(".pauseHero"),
+    reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let i = 0,
-    slides = $$(".slide");
+    x = null,
+    timer,
+    paused = reduced.matches;
+  function schedule() {
+    clearInterval(timer);
+    if (pause) {
+      pause.textContent = paused ? "▶" : "Ⅱ";
+      pause.setAttribute("aria-pressed", String(paused));
+      pause.setAttribute("aria-label", paused ? "Play" : "Pause");
+    }
+    if (
+      pause &&
+      !paused &&
+      !document.hidden &&
+      !hero.matches(":hover") &&
+      !hero.contains(document.activeElement) &&
+      location.pathname.indexOf("admin-preview") < 0
+    )
+      timer = setInterval(() => show(1), Number(hero.dataset.seconds) * 1000);
+  }
   function show(step) {
     i = (i + slides.length + step) % slides.length;
-    slides.forEach((x, n) => (x.hidden = n !== i));
-    $("#number").textContent = "0" + (i + 1);
+    slides.forEach((el, n) => (el.hidden = n !== i));
+    $("#number").textContent = String(i + 1).padStart(2, "0");
     $(".line i").style.transform = "translateX(" + 100 * i + "%)";
   }
   $(".prev").onclick = () => show(-1);
   $(".next").onclick = () => show(1);
-  let x;
-  $(".hero").ontouchstart = (ev) => (x = ev.touches[0].clientX);
-  $(".hero").ontouchend = (ev) => {
+  if (pause)
+    pause.onclick = () => {
+      paused = !paused;
+      schedule();
+      pause.blur();
+    };
+  for (const key of ["mouseenter", "mouseleave", "focusin", "focusout"])
+    hero.addEventListener(key, () => setTimeout(schedule, 0));
+  document.addEventListener("visibilitychange", schedule);
+  hero.onkeydown = (ev) => {
+    if (["ArrowLeft", "ArrowRight"].includes(ev.key)) {
+      show(ev.key === "ArrowLeft" ? -1 : 1);
+      ev.preventDefault();
+    }
+  };
+  hero.ontouchstart = (ev) => {
+    x = ev.touches[0].clientX;
+  };
+  hero.ontouchend = (ev) => {
+    if (x === null) return;
     const dx = ev.changedTouches[0].clientX - x;
     if (Math.abs(dx) > 60) show(dx < 0 ? 1 : -1);
+    x = null;
   };
+  schedule();
 }
+try {
+  if (
+    window === window.top &&
+    localStorage.getItem("dinbye-editor-hint") === "1"
+  ) {
+    fetch("/api/visual-access", { cache: "no-store" })
+      .then(async (r) => {
+        if (!r.ok) {
+          if (r.status === 401 || r.status === 403)
+            localStorage.removeItem("dinbye-editor-hint");
+          return;
+        }
+        if (!(await r.json()).edit) return;
+        const link = document.createElement("a");
+        link.className = "visualEntry";
+        link.textContent = "✎ 编辑此页";
+        link.href = "/admin/edit?page=" + encodeURIComponent(location.pathname);
+        document.body.append(link);
+      })
+      .catch(() => {});
+  }
+} catch {}
 $$("[data-src]").forEach(
   (x) => (x.onclick = () => ($("#mainpic").src = x.dataset.src)),
 );

@@ -1,0 +1,1004 @@
+"use strict";
+// Server-rendered preview. The sandbox never executes page scripts or submits forms.
+const $ = (s) => document.querySelector(s),
+  all = (s) => [...document.querySelectorAll(s)],
+  esc = (x) =>
+    String(x ?? "").replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+const langs = {
+  en: "英语",
+  zh: "简体中文",
+  de: "德语",
+  fr: "法语",
+  es: "西班牙语",
+};
+const names = {
+  "/": "网站首页",
+  "/products": "产品中心",
+  "/about": "关于我们",
+  "/resources": "文章与指南",
+  "/solutions": "行业方案",
+  "/quote": "询价页面",
+  "/downloads": "下载中心",
+};
+const icons = {
+  back: "M19 12H5m6-6-6 6 6 6",
+  desktop: "M3 4h18v13H3zM8 21h8m-4-4v4",
+  tablet: "M5 3h14v18H5zM11 18h2",
+  phone: "M6 2h12v20H6zM11 19h2",
+  undo: "M8 4 3 9l5 5M4 9h10a6 6 0 0 1 0 12h-4",
+  redo: "M16 4l5 5-5 5m4-5H10a6 6 0 0 0 0 12h4",
+  eye: "M2 12q10-16 20 0-10 16-20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  up: "M6 15l6-6 6 6",
+  down: "M6 9l6 6 6-6",
+  plus: "M12 5v14M5 12h14",
+  copy: "M8 8h12v12H8zM4 16V4h12",
+  bin: "M3 6h18M6 6l1 15h10l1-15M10 10v7m4-7v7M9 6V3h6v3",
+  pen: "M4 20l1-5L17 3l4 4L9 19zM15 5l4 4",
+  upload: "M5 15v5h14v-5M12 16V3m-5 5 5-5 5 5",
+  image: "M3 4h18v16H3zM3 16l6-6 5 5 3-3 4 4M16 8h.1",
+  out: "M7 17 18 6M8 6h10v10",
+  close: "M5 5l14 14M5 19 19 5",
+};
+const icon = (k) =>
+  `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`;
+const tool = (id, title, k) =>
+  `<button id="${id}" title="${title}" aria-label="${title}">${icon(k)}</button>`;
+const options = (obj, v) =>
+  Object.entries(obj)
+    .map(
+      ([k, x]) =>
+        `<option value="${esc(k)}" ${String(v) === k ? "selected" : ""}>${esc(x)}</option>`,
+    )
+    .join("");
+const modal = $("#modal");
+let state,
+  design,
+  fields = {},
+  page = "/",
+  lang = "en",
+  current,
+  mode = "edit",
+  device = "desktop",
+  selected = "",
+  live = "/",
+  lastToast,
+  saved = "",
+  published = "",
+  undo = [],
+  redo = [],
+  batch = "",
+  stamp = 0,
+  seq = 0,
+  dirty = false,
+  dragId,
+  busy = false,
+  uploading = false;
+const pack = () => JSON.stringify(design);
+const deck = () => design.visual.slides;
+const slide = (id) => deck().find((x) => x.id === id);
+const prefix = () => (lang === "en" ? "" : "/" + lang);
+const frame = () => $("#view"),
+  doc = () => frame()?.contentDocument;
+const url = () => prefix() + page;
+const pageTitle = (key) => names[key] || state.labels?.[key] || key;
+function notify(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(lastToast);
+  lastToast = setTimeout(() => (t.hidden = true), 4400);
+}
+async function request(body) {
+  const res = await fetch(
+    "/api/visual",
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : { cache: "no-store" },
+  );
+  const result = await res.json();
+  if (!res.ok)
+    throw Error(
+      res.status === 401
+        ? "登录已过期，请在新标签页登录后台后重试"
+        : result.error || "加载失败",
+    );
+  return result;
+}
+function status() {
+  const data = pack();
+  dirty = data !== saved;
+  $("#indicator").textContent = dirty
+    ? "尚未保存"
+    : data === published
+      ? "已发布"
+      : "草稿已保存";
+  $("#indicator").classList.toggle("dirty", dirty);
+  $("#undo").disabled = busy || !undo.length;
+  $("#redo").disabled = busy || !redo.length;
+  $("#publish").disabled = busy || uploading || data === published;
+  $("#draft").disabled = busy || uploading || !dirty;
+  $("#resume").hidden = !state.saved;
+}
+function change(fn, key = "") {
+  if (busy) return;
+  const old = pack();
+  fn();
+  if (pack() === old) return;
+  if (!key || batch !== key || Date.now() - stamp > 1050) {
+    undo.push({ old, current });
+    if (undo.length > 48) undo.shift();
+  }
+  batch = key;
+  stamp = Date.now();
+  redo = [];
+  status();
+}
+function travel(from, to) {
+  if (!from.length || busy || uploading || !$("#wait").hidden) return;
+  const old = from.pop();
+  to.push({ old: pack(), current });
+  design = JSON.parse(old.old);
+  current = slide(old.current)?.id || deck()[0]?.id;
+  selected = "";
+  batch = "";
+  status();
+  refresh();
+}
+function safely(fn) {
+  return async (ev) => {
+    try {
+      await fn(ev);
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+}
+function setPage(path) {
+  const parsed = path.match(/^\/(zh|de|fr|es)(\/.*)?$/);
+  lang = parsed?.[1] || "en";
+  page = parsed ? parsed[2] || "/" : path;
+  if (!state.pages.includes(page)) {
+    page = "/";
+    notify("此页面由原后台管理，已为您打开首页");
+  }
+}
+function shop() {
+  const n = state.pages
+    .map((p) => `<option value="${esc(p)}">${esc(pageTitle(p))}</option>`)
+    .join("");
+  $("#app").innerHTML =
+    `<header><div class="brandArea"><a class="square" href="/admin" title="返回后台">${icon("back")}</a><img src="/mark.svg" width="29" alt=""><strong>Dinbye</strong><span id="indicator"></span></div>
+ <div class="picker"><select id="page" aria-label="编辑页面">${n}</select><select id="lang" aria-label="编辑语言">${options(langs, lang)}</select></div>
+ <div class="commands">${tool("undo", "撤销 Ctrl+Z", "undo")}${tool("redo", "重做 Ctrl+Y", "redo")}<button id="resume" hidden>草稿</button><button id="preview">${icon("eye")}预览</button><button id="draft" class="border">保存草稿</button><button id="publish" class="primary">发布修改</button></div></header>
+ <div class="work"><main><div class="strip"><span id="path"></span><div class="devices">${tool("desktop", "桌面", "desktop")}${tool("tablet", "平板", "tablet")}${tool("phone", "手机", "phone")}</div><a target="_blank" rel="noopener" id="online">查看线上页面 ${icon("out")}</a></div>
+ <div id="stage"><div id="window"><iframe id="view" title="可视化网页" sandbox="allow-same-origin"></iframe></div><div id="wait" hidden>生成预览…</div></div>
+ <div class="hint">${icon("pen")}<span id="hint">点击标题直接输入，点击图片或按钮查看设置。所有页面共用一次发布。</span></div></main>
+ <aside><div class="tabs"><button id="properties">内容设置</button><button id="slides">首页轮播 <span id="count"></span></button></div><div id="inspector"></div></aside></div>
+ <input type="file" hidden id="file" accept="image/png,image/webp,image/jpeg"><datalist id="targets">${state.pages.map((p) => `<option value="${esc(p)}">${esc(pageTitle(p))}</option>`).join("")}</datalist>`;
+  $("#page").value = page;
+  $("#page").onchange = (e) => {
+    page = e.target.value;
+    selected = "";
+    refresh(true);
+  };
+  $("#lang").onchange = (e) => {
+    lang = e.target.value;
+    selected = "";
+    refresh();
+  };
+  $("#undo").onclick = () => travel(undo, redo);
+  $("#redo").onclick = () => travel(redo, undo);
+  $("#resume").onclick = offerResume;
+  $("#draft").onclick = () => store("draft");
+  $("#publish").onclick = () =>
+    ask(
+      "发布到正式站？",
+      "将同时发布当前草稿中所有页面和语言的修改。发布前的站点内容会自动保存到后台快照。",
+      "确认发布",
+      () => store("publish"),
+    );
+  $("#slides").onclick = () => {
+    if (page !== "/") {
+      page = "/";
+      $("#page").value = page;
+      selected = "";
+      refresh(true);
+    } else inspector("deck");
+  };
+  $("#properties").onclick = () => inspector("field");
+  $("#preview").onclick = () => {
+    mode = mode === "edit" ? "preview" : "edit";
+    $("#preview").innerHTML =
+      mode === "edit" ? icon("eye") + "预览" : icon("pen") + "继续编辑";
+    $(".work").classList.toggle("preview", mode === "preview");
+    $("#hint").textContent =
+      mode === "preview"
+        ? "未发布预览 · 支持切换页面和轮播，表单及外部链接已暂停。"
+        : "点击标题直接输入，点击图片或按钮查看设置。所有页面共用一次发布。";
+    refresh();
+    resize();
+  };
+  for (const k of ["desktop", "tablet", "phone"])
+    $("#" + k).onclick = () => {
+      device = k;
+      resize();
+    };
+  new ResizeObserver(resize).observe($("#stage"));
+  resize();
+  status();
+}
+function resize() {
+  const host = $("#stage"),
+    box = $("#window");
+  if (!host) return;
+  const space = Math.max(245, host.clientWidth - 32),
+    h = host.clientHeight - 28;
+  const w =
+    device === "desktop"
+      ? Math.max(space, 1240)
+      : device === "tablet"
+        ? 820
+        : 390;
+  const ratio = Math.min(1, space / w);
+  box.style.width = w * ratio + "px";
+  box.style.height = h + "px";
+  Object.assign(frame().style, {
+    width: w + "px",
+    height: h / ratio + "px",
+    transform: "scale(" + ratio + ")",
+  });
+  for (const k of ["desktop", "tablet", "phone"])
+    $("#" + k).classList.toggle("on", device === k);
+}
+function ask(title, message, label, fn) {
+  modal.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2><p>${esc(message)}</p><div class="row"><button>取消</button><button id="ok" class="primary">${esc(label)}</button></div></form>`;
+  $("#ok").onclick = (ev) => {
+    ev.preventDefault();
+    modal.close();
+    fn();
+  };
+  modal.showModal();
+}
+function offerResume() {
+  const item = state.saved;
+  if (!item) return;
+  modal.innerHTML = `<h2>我的草稿</h2><p>保存于 ${esc(new Date(item.time).toLocaleString())}</p><p>${item.stale ? "正式站已变化。请下载草稿留档，避免旧内容覆盖新版本。" : "载入后可继续编辑。当前未保存的更改可以通过撤销找回。"}</p><div class="row"><button id="keep">关闭</button><button id="drop">删除草稿</button><button id="recover" class="primary">${item.stale ? "下载留档" : "载入草稿"}</button></div>`;
+  $("#keep").onclick = () => modal.close();
+  $("#drop").onclick = () => {
+    modal.close();
+    ask(
+      "删除保存的草稿？",
+      "不影响线上内容。",
+      "删除",
+      safely(async () => {
+        await request({ action: "discard", version: state.rev });
+        state.saved = null;
+        saved = published;
+        status();
+      }),
+    );
+  };
+  $("#recover").onclick = () => {
+    modal.close();
+    if (item.stale) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(item.draft, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      a.download = "dinbye-draft.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      return;
+    }
+    change(() => (design = structuredClone(item.draft)));
+    saved = pack();
+    current = deck()[0]?.id;
+    selected = "";
+    status();
+    refresh();
+  };
+  modal.showModal();
+}
+async function store(action) {
+  if (busy || uploading || !$("#wait").hidden) return;
+  busy = true;
+  status();
+  $(".work").inert = true;
+  try {
+    const result = await request({ action, design, version: state.rev });
+    if (action === "publish") {
+      saved = published = pack();
+      dirty = false;
+      state.saved = null;
+      notify("发布成功，正在同步…");
+      const data = await request();
+      state = data;
+      design = data.design;
+      saved = published = pack();
+      undo = [];
+      redo = [];
+      selected = "";
+      refresh();
+      notify("已发布，可打开线上页面查看");
+    } else {
+      saved = pack();
+      state.saved = { time: result.saved, draft: structuredClone(design) };
+      notify("草稿已保存，访客看不到这些修改");
+    }
+  } catch (err) {
+    notify(err.message);
+  } finally {
+    busy = false;
+    $(".work").inert = !$("#wait").hidden;
+    status();
+  }
+}
+const keyParts = (k) => k.split(":");
+function value(key) {
+  const [type, id, attr] = keyParts(key);
+  if (type === "slide") {
+    const s = slide(id);
+    if (["image", "mobile", "blank", "focus", "hidden", "tone"].includes(attr))
+      return s[attr];
+    return s.words[lang][attr];
+  }
+  if (["images", "text", "urls"].includes(type))
+    return (
+      design.visual[type][key.slice(type.length + 1)] ??
+      fields[key]?.value ??
+      ""
+    );
+  return design.changes[key] ?? fields[key]?.value ?? "";
+}
+function write(key, v) {
+  const [type, id, attr] = keyParts(key);
+  if (type === "slide") {
+    const s = slide(id);
+    if (["image", "mobile", "blank", "focus", "hidden", "tone"].includes(attr))
+      s[attr] = v;
+    else s.words[lang][attr] = v;
+  } else if (["images", "text", "urls"].includes(type))
+    design.visual[type][key.slice(type.length + 1)] = v;
+  else design.changes[key] = v;
+}
+function highlight(key) {
+  const d = doc();
+  if (!d) return;
+  for (const n of d.querySelectorAll("[data-v]"))
+    n.classList.toggle("picked", n.dataset.v === key);
+}
+function input(key, v, origin) {
+  change(() => write(key, v), key);
+  const control = all("[data-field]").find((n) => n.dataset.field === key);
+  if (control && control !== origin) control.value = v;
+  const attr = key.split(":").at(-1);
+  if (
+    ["url", "blank", "tone", "mobile", "focus"].includes(attr) ||
+    key.startsWith("urls:")
+  )
+    return;
+  for (const el of doc().querySelectorAll("[data-v]")) {
+    if (el.dataset.v !== key || el === origin) continue;
+    const field = fields[key];
+    if (["rich", "paragraph"].includes(field?.kind)) {
+      el.textContent = v;
+      el.style.whiteSpace = "pre-line";
+      continue;
+    }
+    if (el.tagName === "A") {
+      const svg = el.querySelector("svg");
+      el.textContent = v;
+      if (svg) el.append(svg);
+    } else el.textContent = v;
+  }
+}
+function gotoSlide(id, open = true) {
+  if (!slide(id)) return;
+  current = id;
+  const list = deck().filter((x) => mode === "edit" || !x.hidden);
+  const d = doc();
+  for (const el of d.querySelectorAll(".slide"))
+    el.hidden = el.dataset.slide !== id;
+  const number = d.querySelector("#number");
+  if (number)
+    number.textContent = String(
+      list.findIndex((s) => s.id === id) + 1,
+    ).padStart(2, "0");
+  const line = d.querySelector(".line i");
+  if (line)
+    line.style.transform =
+      "translateX(" + 100 * list.findIndex((s) => s.id === id) + "%)";
+  if (open) {
+    selected = "slide:" + id + ":title";
+    highlight(selected);
+    inspector("field");
+  }
+}
+function spin(n) {
+  const slides = deck().filter((s) => mode === "edit" || !s.hidden);
+  if (!slides.length) return;
+  const idx = slides.findIndex((s) => s.id === current);
+  gotoSlide(
+    slides[(idx + n + slides.length) % slides.length].id,
+    mode === "edit",
+  );
+}
+const previewCSS = `
+ [data-v]{cursor:pointer;outline-offset:3px;transition:outline-color .1s}
+ [data-v]:hover,[data-v].picked{outline:2px solid #1764e8!important;background-color:#1671ee0a}
+ [data-v][contenteditable]{cursor:text;white-space:pre-line}
+ .vHeroArt[data-v]{outline-offset:-4px}
+ .heroInner,.copy{pointer-events:none!important}.heroInner .copy>*{pointer-events:auto!important}
+ .copy [data-v]:empty:after,.banner:empty:after,[data-v].rich:empty:after{content:"＋ 点击编辑";color:#65748a;font-size:15px;opacity:.8}
+ .copy [data-v]:empty{display:block;min-height:20px}
+ [data-v][contenteditable]:focus{outline:2px solid #1764e8!important;background:#1764e80c}
+ .control .pauseHero{display:none}
+`;
+function bindCanvas() {
+  const d = doc(),
+    isEdit = mode === "edit";
+  if (isEdit) {
+    const style = d.createElement("style");
+    style.textContent = previewCSS;
+    d.head.append(style);
+    for (const el of d.querySelectorAll("[data-v]")) {
+      const k = el.dataset.v,
+        meta = fields[k];
+      if (!meta) continue;
+      el.title = "编辑 · " + meta.label;
+      if (
+        meta.kind === "text" ||
+        (meta.kind === "slide" &&
+          ["title", "tag", "desc"].includes(k.split(":").at(-1)))
+      ) {
+        el.setAttribute("contenteditable", "plaintext-only");
+        el.spellcheck = false;
+        el.oninput = () => input(k, el.innerText.replace(/\n$/, ""), el);
+        el.onkeydown = (ev) => {
+          if (
+            ev.key === "Enter" &&
+            !k.endsWith(":title") &&
+            !k.endsWith(":desc")
+          ) {
+            ev.preventDefault();
+            el.blur();
+          }
+        };
+      }
+    }
+  }
+  d.addEventListener("submit", (ev) => ev.preventDefault(), true);
+  d.addEventListener(
+    "click",
+    (ev) => {
+      const target = ev.target,
+        hit = target.closest("[data-v]"),
+        link = target.closest("a");
+      if (link || target.closest("button,input,select,form"))
+        ev.preventDefault();
+      if (target.closest(".prev,.next")) {
+        spin(target.closest(".next") ? 1 : -1);
+        return;
+      }
+      if (target.closest("#menu")) {
+        d.querySelector("header nav").classList.toggle("open");
+        return;
+      }
+      if (hit && isEdit) {
+        ev.preventDefault();
+        selected = hit.dataset.v;
+        if (selected.startsWith("slide:")) current = keyParts(selected)[1];
+        highlight(selected);
+        inspector("field");
+        if (selected.endsWith(":btn"))
+          all("[data-field]")
+            .find((n) => n.dataset.field === selected)
+            ?.focus();
+        else if (hit.hasAttribute("contenteditable")) {
+          hit.focus();
+        } else if (!["image", "slide"].includes(fields[selected]?.kind))
+          $("[data-field]")?.focus();
+        return;
+      }
+      if (link) {
+        const dest = new URL(link.getAttribute("href"), location.origin);
+        if (dest.origin !== location.origin) {
+          notify("预览中不打开外部网址，请在发布后测试");
+          return;
+        }
+        const route = state.aliases?.[dest.pathname] || dest.pathname;
+        const slug = route.replace(/^\/(zh|fr|de|es)(?=\/)/, "");
+        if (state.pages.includes(slug)) {
+          setPage(route);
+          $("#lang").value = lang;
+          $("#page").value = page;
+          selected = "";
+          refresh(true);
+        } else notify("此页面请在原后台菜单中管理");
+      }
+    },
+    true,
+  );
+  d.addEventListener("keydown", keys);
+}
+async function refresh(top = false, panel) {
+  const token = ++seq,
+    scroll = top ? 0 : frame().contentWindow?.scrollY || 0;
+  const wait = $("#wait");
+  wait.hidden = false;
+  $(".work").inert = true;
+  $(".commands").inert = true;
+  try {
+    const result = await request({
+      version: state.rev,
+      action: "preview",
+      readonly: mode === "preview",
+      path: url(),
+      design,
+    });
+    if (seq !== token) return;
+    live = result.live;
+    fields = result.fields;
+    $("#online").href = live;
+    $("#path").textContent = location.host + live;
+    const list = deck().filter((x) => mode === "edit" || !x.hidden);
+    if (!list.some((x) => x.id === current)) current = list[0]?.id;
+    if (selected && !fields[selected])
+      selected =
+        selected.endsWith(":mobile") &&
+        slide(current) &&
+        page === "/" &&
+        mode === "edit"
+          ? "slide:" + current + ":image"
+          : "";
+    frame().onload = () => {
+      if (seq !== token) return;
+      bindCanvas();
+      if (current) gotoSlide(current, false);
+      highlight(selected);
+      frame().contentWindow.scrollTo(0, scroll);
+      wait.hidden = true;
+      $(".work").inert = busy;
+      $(".commands").inert = false;
+    };
+    frame().srcdoc = result.html;
+    inspector(panel || (!selected && page === "/" ? "deck" : "field"));
+  } catch (err) {
+    if (seq === token) {
+      wait.hidden = true;
+      $(".work").inert = busy;
+      $(".commands").inert = false;
+      notify(err.message);
+      if (mode === "preview") {
+        mode = "edit";
+        $("#preview").innerHTML = icon("eye") + "预览";
+        $(".work").classList.remove("preview");
+        resize();
+      }
+      if (live) {
+        setPage(state.aliases?.[live] || live);
+        $("#page").value = page;
+        $("#lang").value = lang;
+      }
+    }
+  }
+}
+
+function field(key, label, n = 1, max = 150, opt = "") {
+  const v = esc(value(key)),
+    attrs = `data-field="${esc(key)}" maxlength="${max}" ${opt}`;
+  return `<label>${esc(label)}${n === 1 ? `<input ${attrs} value="${v}">` : `<textarea ${attrs} rows="${n}">${v}</textarea>`}</label>`;
+}
+function mediaBox(key, title, optional = false) {
+  const src = value(key);
+  return `<div class="art"><span>${title}</span>${src ? `<img alt="${title}" src="${esc(src)}">` : ""}<div class="row"><button class="border" data-upload="${esc(key)}">${icon("upload")}上传图片</button><button class="border" data-library="${esc(key)}">素材库</button>${optional && src ? `<button data-reset="${esc(key)}" title="恢复默认" aria-label="恢复默认">${icon("close")}</button>` : ""}</div></div>`;
+}
+function deckPanel() {
+  const list = deck();
+  return `<div class="row spread"><h2>首页轮播</h2><button id="add" class="accent">${icon("plus")}添加一张</button></div>
+ <p>点击卡片更换图文和按钮。拖动卡片或用箭头调整顺序，各语言共用排列和图片。</p>
+ ${state.homepage ? "" : '<p class="warn">轮播模块已关闭，请先在后台「可视化装修」中打开。</p>'}
+ <div class="cards">${
+   list
+     .map(
+       (
+         s,
+         i,
+       ) => `<div draggable="true" data-id="${s.id}" class="card ${current === s.id ? "active" : ""}"><button class="slideOpen" data-open="${s.id}">${s.image ? `<img src="${esc(s.image)}" alt="">` : `<span class="scene s${s.scene}"></span>`}<span><small>${String(i + 1).padStart(2, "0")}  ·  ${s.hidden ? "已隐藏" : s.id === "lead" ? "原始主图" : "展示中"}</small><b>${esc(s.words[lang].title)}</b></span></button>
+ <div class="tools">${[
+   ["up", "上移"],
+   ["down", "下移"],
+   ["copy", "复制"],
+   ["eye", s.hidden ? "显示" : "隐藏"],
+   ["bin", "删除"],
+ ]
+   .map(
+     ([k, t]) =>
+       `<button data-act="${k}" title="${t}" aria-label="${t}" ${(k === "up" && !i) || (k === "down" && i === list.length - 1) ? "disabled" : ""}>${icon(k)}</button>`,
+   )
+   .join("")}</div></div>`,
+     )
+     .join("") || "<p>当前没有轮播图，点击「添加一张」重新开始。</p>"
+ }</div>
+ <label>自动播放<select id="interval">${options({ 0: "关闭 · 手动切换", 3: "每 3 秒", 5: "每 5 秒", 7: "每 7 秒", 10: "每 10 秒" }, design.visual.seconds)}</select></label>
+ <p>只展示一张时会自动隐藏切换按钮。所有图片都隐藏或移除时，线上首页会收起轮播区。</p>
+ <div class="note"><b>编辑其他区域</b><p>在左侧滚动页面，点击蓝色轮廓内的图文。产品和文章会同步更新到详情页。</p></div>`;
+}
+function slidePanel(s) {
+  const key = "slide:" + s.id + ":";
+  const limit =
+    s.id === "lead" ? (["en", "zh"].includes(lang) ? 350 : 4000) : 0;
+  return `<div class="row spread"><button id="backDeck">${icon("back")}轮播列表</button><small>${deck().indexOf(s) + 1} / ${deck().length}</small></div>
+ <h2>${s.hidden ? "已隐藏 · " : ""}编辑轮播</h2>
+ <p>文字与链接仅修改当前语言（${langs[lang]}）。图片和显示设置对全部语言生效。</p>
+ ${field(key + "tag", "眉题", 1, 100)}${field(key + "title", "主标题", 2, limit || 180)}${field(key + "desc", "副标题", 3, limit || 500)}
+ <div class="group">${field(key + "btn", "按钮文字 · 留空隐藏", 1, 100)}${field(key + "url", "跳转链接", 1, 900, 'list="targets" placeholder="/products 或 https://…"')}
+ <p>站内路径按填写内容跳转，例如 /zh/products。外部网址请以 https:// 开头。</p>
+ <label class="check"><input id="blank" type="checkbox" ${s.blank ? "checked" : ""}>在新标签页打开</label>
+ <button class="border" id="syncButton">将当前按钮和链接复制到其他语言</button></div>
+ ${mediaBox(key + "image", "桌面图片 · 建议 1920 × 725", s.scene !== null)}
+ ${mediaBox(key + "mobile", "手机图片 · 可选，建议 16:9", true)}
+ ${field(key + "alt", "图片说明（ALT）", 2, 220)}
+ <label>文字背景<select id="tone">${options({ plain: "原图 · 深色字", light: "浅色渐变 · 深色字", dark: "深色渐变 · 白色字" }, s.tone)}</select></label>
+ <label>桌面图焦点 · 左右移动<input id="focus" type="range" min="0" max="100" value="${s.focus}"></label>
+ <button class="danger" id="remove">${icon("bin")}删除这一张</button>`;
+}
+function normalPanel() {
+  const x = fields[selected];
+  if (!x)
+    return `<h2>点选页面内容</h2><p>点击预览里的文字或图片，也可以从下方列表定位。</p><div class="list">${Object.entries(
+      fields,
+    )
+      .filter(([k]) => !k.startsWith("slide:"))
+      .map(
+        ([k, f]) =>
+          `<button data-find="${esc(k)}">${icon(f.kind === "image" ? "image" : "pen")}<span>${esc(f.label)}<small>${esc(String(f.value).slice(0, 44))}</small></span></button>`,
+      )
+      .join("")}</div>`;
+  const image = x.kind === "image",
+    rich = ["paragraph", "rich"].includes(x.kind),
+    button = x.kind === "button";
+  const jump = /^(products|posts):/.test(selected)
+    ? prefix() +
+      (selected.startsWith("products:") ? "/product/" : "/resources/") +
+      keyParts(selected)[1]
+    : "";
+  const native =
+    selected.startsWith("settings:") ||
+    selected.startsWith("options:") ||
+    !!jump;
+  const hrefKey = selected.replace(/^text:/, "urls:");
+  return `<button id="allFields">${icon("back")}所有可编辑项</button><h2>${esc(x.label)}</h2>
+ <p>${image ? "图片对所有语言生效。" : native ? "将同步到原后台对应字段。" : "当前编辑语言为" + langs[lang] + "。"}</p>
+ ${image ? mediaBox(selected, x.label, selected.startsWith("images:") || selected === "settings:main:logo") : field(selected, "文字内容", rich ? 14 : 3, rich ? (jump ? 16000 : 4000) : selected.startsWith("text:") ? 4000 : 150)}
+ ${button ? `<label>跳转链接<input data-field="${esc(hrefKey)}" value="${esc(design.visual.urls[hrefKey.slice(5)] || x.url)}" list="targets" maxlength="900"></label><p>支持站内路径及 HTTPS 网址。</p>` : ""}
+ ${x.kind === "rich" ? "<p>支持 ## 小标题、**加粗**、- 列表和 [链接文字](https://example.com)。预览时应用排版。</p>" : ""}
+ ${jump ? `<button id="detail" data-path="${esc(jump)}" class="border">编辑详情页 ${icon("out")}</button>` : ""}
+ ${selected.startsWith("text:") ? '<button class="border" id="resetText">恢复系统默认文案与链接</button>' : ""}`;
+}
+function move(id, index) {
+  const a = deck(),
+    from = a.findIndex((x) => x.id === id);
+  if (from < 0 || index < 0 || index >= a.length || index === from) return;
+  change(() => a.splice(index, 0, ...a.splice(from, 1)));
+  current = id;
+  selected = "";
+  refresh(false, "deck");
+}
+function addSlide(source) {
+  if (deck().length >= 40) return notify("最多 40 张轮播图");
+  const s = source
+    ? structuredClone(source)
+    : {
+        image: "/img/hero.webp",
+        mobile: "",
+        scene: null,
+        tone: "light",
+        focus: 42,
+        blank: false,
+        hidden: false,
+        words: {},
+      };
+  s.id = crypto.randomUUID();
+  if (!source)
+    for (const [i, code] of Object.keys(langs).entries())
+      s.words[code] = {
+        tag: "Dinbye",
+        title: [
+          "Interactive Displays",
+          "交互平板",
+          "Interaktive Displays",
+          "Écrans interactifs",
+          "Pantallas interactivas",
+        ][i],
+        desc: "",
+        btn: ["Get a Quote", "获取报价", "Angebot", "Devis", "Cotizar"][i],
+        url: (code === "en" ? "" : "/" + code) + "/quote",
+        alt: "",
+      };
+  change(() =>
+    deck().splice(source ? deck().indexOf(source) + 1 : deck().length, 0, s),
+  );
+  current = s.id;
+  selected = "slide:" + current + ":title";
+  refresh(true, "field");
+}
+function removeSlide(id) {
+  ask(
+    "删除这张轮播？",
+    "所有语言将一起移除。发布前可撤销，素材文件会保留。",
+    "确认删除",
+    () => {
+      const idx = deck().findIndex((s) => s.id === id);
+      if (idx < 0) return;
+      change(() => deck().splice(idx, 1));
+      current = deck()[Math.min(idx, deck().length - 1)]?.id;
+      selected = "";
+      refresh(false, "deck");
+    },
+  );
+}
+function applyImage(key, src) {
+  change(() => write(key, src));
+  selected = key;
+  refresh(false, "field");
+}
+function library(key) {
+  const choices = state.media.filter(
+    (m, i, a) => m.url && a.findIndex((n) => n.url === m.url) === i,
+  );
+  modal.innerHTML = `<div class="row spread"><h2>选择素材</h2><button id="exit">${icon("close")}</button></div><input id="filter" placeholder="搜索素材和产品名称"><div id="mediaGrid">${choices.map((m, i) => `<button data-m="${i}"><img loading="lazy" alt="" src="${esc(m.url)}"><span>${esc(m.alt || m.url)}</span></button>`).join("")}</div>`;
+  $("#exit").onclick = () => modal.close();
+  $("#filter").oninput = (ev) =>
+    all("[data-m]").forEach(
+      (b) =>
+        (b.hidden = !b.innerText
+          .toLowerCase()
+          .includes(ev.target.value.toLowerCase())),
+    );
+  all("[data-m]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        modal.close();
+        applyImage(key, choices[+b.dataset.m].url);
+      }),
+  );
+  modal.showModal();
+}
+async function upload(key, file) {
+  if (!file || uploading || busy) return;
+  if (file.size > state.max)
+    return notify("文件过大，请压缩到 " + state.max / 1000 + " KB 以内");
+  uploading = true;
+  status();
+  $(".work").inert = true;
+  notify("正在上传图片…");
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch("/api/upload", { method: "POST", body: fd }),
+      x = await res.json();
+    if (!res.ok) throw Error(x.error || "上传失败");
+    state.media.unshift({ url: x.image, alt: file.name });
+    applyImage(key, x.image);
+    notify("图片已上传，发布后更新线上页面");
+  } catch (err) {
+    notify(err.message);
+  } finally {
+    uploading = false;
+    $(".work").inert = !$("#wait").hidden;
+    status();
+  }
+}
+function inspector(which) {
+  const isDeck = which === "deck",
+    target = selected.startsWith("slide:") && slide(current);
+  $("#count").textContent = deck().length;
+  $("#properties").classList.toggle("on", !isDeck);
+  $("#slides").classList.toggle("on", isDeck);
+  const el = $("#inspector");
+  if (isDeck && page !== "/") return;
+  el.innerHTML = isDeck
+    ? deckPanel()
+    : target
+      ? slidePanel(target)
+      : normalPanel();
+  el.scrollTop = 0;
+  const on = (selector, fn, event = "onclick") => {
+    const button = $(selector);
+    if (button) button[event] = fn;
+  };
+  on("#add", () => addSlide());
+  on(
+    "#interval",
+    (ev) => change(() => (design.visual.seconds = Number(ev.target.value))),
+    "onchange",
+  );
+  all("[data-open]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        gotoSlide(b.dataset.open);
+        doc().querySelector(".hero")?.scrollIntoView({ block: "start" });
+      }),
+  );
+  all("[data-id]").forEach((card) => {
+    const id = card.dataset.id;
+    card.ondragstart = (ev) => {
+      dragId = id;
+      ev.dataTransfer.setData("text/plain", id);
+    };
+    card.ondragover = (ev) => {
+      ev.preventDefault();
+      card.classList.add("over");
+    };
+    card.ondragleave = () => card.classList.remove("over");
+    card.ondrop = (ev) => {
+      ev.preventDefault();
+      card.classList.remove("over");
+      move(dragId, deck().indexOf(slide(id)));
+    };
+    card.querySelectorAll("[data-act]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const s = slide(id),
+            a = b.dataset.act;
+          if (a === "bin") return removeSlide(id);
+          if (a === "copy") return addSlide(s);
+          if (a === "eye") {
+            change(() => (s.hidden = !s.hidden));
+            return inspector("deck");
+          }
+          move(id, deck().indexOf(s) + (a === "up" ? -1 : 1));
+        }),
+    );
+  });
+  on("#allFields", () => {
+    selected = "";
+    highlight("");
+    inspector("field");
+  });
+  on("#backDeck", () => inspector("deck"));
+  on("#detail", (ev) => {
+    setPage(ev.currentTarget.dataset.path);
+    $("#page").value = page;
+    selected = "";
+    refresh(true);
+  });
+  on("#resetText", () => {
+    change(() => {
+      const k = selected.slice(5);
+      delete design.visual.text[k];
+      delete design.visual.urls[k];
+    });
+    refresh();
+  });
+  all("[data-find]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        selected = b.dataset.find;
+        highlight(selected);
+        doc().querySelector(".picked")?.scrollIntoView({ block: "center" });
+        inspector("field");
+      }),
+  );
+  all("[data-field]").forEach((i) => {
+    i.oninput = () => input(i.dataset.field, i.value, i);
+    i.onfocus = () => highlight(i.dataset.field);
+  });
+  all("[data-upload]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const f = $("#file");
+        f.value = "";
+        f.onchange = () => upload(b.dataset.upload, f.files[0]);
+        f.click();
+      }),
+  );
+  all("[data-library]").forEach(
+    (b) => (b.onclick = () => library(b.dataset.library)),
+  );
+  all("[data-reset]").forEach(
+    (b) => (b.onclick = () => applyImage(b.dataset.reset, "")),
+  );
+  if (target && !isDeck) {
+    on("#remove", () => removeSlide(target.id));
+    on(
+      "#blank",
+      (ev) => change(() => (target.blank = ev.target.checked)),
+      "onchange",
+    );
+    on(
+      "#tone",
+      (ev) => {
+        change(() => (target.tone = ev.target.value));
+        doc()
+          .querySelector(".slide:not([hidden])")
+          ?.setAttribute("class", "slide tone-" + target.tone);
+      },
+      "onchange",
+    );
+    on(
+      "#focus",
+      (ev) => {
+        change(() => (target.focus = +ev.target.value), "range");
+        doc()
+          .querySelector(".slide:not([hidden]) .heroimg")
+          ?.style.setProperty("--focus", target.focus + "%");
+      },
+      "oninput",
+    );
+    on("#syncButton", () =>
+      ask(
+        "同步按钮和链接？",
+        "其他四种语言将采用当前按钮文字和原样链接。",
+        "同步",
+        () => {
+          change(() => {
+            for (const w of Object.values(target.words)) {
+              w.btn = target.words[lang].btn;
+              w.url = target.words[lang].url;
+            }
+          });
+          notify("已同步到五种语言");
+        },
+      ),
+    );
+    const targetField = all("[data-field],[data-upload]").find(
+      (n) => n.dataset.field === selected || n.dataset.upload === selected,
+    );
+    if (targetField)
+      targetField.scrollIntoView({
+        block: /:(image|mobile|btn)$/.test(selected) ? "center" : "nearest",
+      });
+  }
+}
+function keys(ev) {
+  if (!(ev.ctrlKey || ev.metaKey) || modal.open) return;
+  const k = ev.key.toLowerCase();
+  if (!["s", "z", "y"].includes(k)) return;
+  ev.preventDefault();
+  if (k === "s") {
+    if (dirty) store("draft");
+    return;
+  }
+  if (k === "y" || ev.shiftKey) travel(redo, undo);
+  else travel(undo, redo);
+}
+window.addEventListener("beforeunload", (ev) => {
+  if (dirty) {
+    ev.preventDefault();
+    ev.returnValue = "";
+  }
+});
+document.addEventListener("keydown", keys);
+(async () => {
+  state = await request();
+  design = state.design;
+  published = saved = pack();
+  current = deck()[0]?.id;
+  const wanted = new URLSearchParams(location.search).get("page") || "/";
+  setPage(state.aliases?.[wanted] || wanted);
+  shop();
+  await refresh(true);
+  if (state.saved) offerResume();
+})().catch(
+  (err) =>
+    ($("#app").innerHTML =
+      `<div class="loading"><h2>无法打开编辑器</h2><p>${esc(err.message)}</p><a class="primary" href="/admin">返回后台登录</a></div>`),
+);

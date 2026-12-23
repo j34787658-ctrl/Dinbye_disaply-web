@@ -5,6 +5,7 @@ const panels2 = {
   brand: "品牌与市场",
   assets: "素材与菜单",
   marketing: "渠道与 SEO 检查",
+  canvas: "前台编辑",
   builder: "可视化装修",
   seo: "SEO 与 GEO",
   library: "下载中心",
@@ -16,7 +17,7 @@ const panels2 = {
 };
 const scopes = {
   admin: Object.keys(panels2),
-  editor: ["builder", "seo", "library", "insights"],
+  editor: ["canvas", "builder", "seo", "library", "insights"],
   sales: ["crm", "insights"],
   support: ["inbox"],
 };

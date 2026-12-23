@@ -1,3 +1,4 @@
+import { carousel, editable, model } from "./visual.js";
 import {
   guides,
   guidePath,
@@ -103,6 +104,11 @@ export function render(
     solutions = t("Solutions", "解决方案"),
     search = t("Search products", "搜索产品"),
     privacy = t("Privacy", "隐私说明");
+  const { mark, text, txt, image, button, item } = editable({
+    options,
+    code,
+    e,
+  });
   const logo = s.logo
     ? `<img class="logo" src="${e(s.logo)}" alt="Dinbye">`
     : brand;
@@ -128,12 +134,18 @@ export function render(
     group,
     items,
     trail = [];
-  const scene = (i) => `<div class="scene s${i}"></div>`;
+  const scene = (i, key = "") => {
+    const src = key && image(key, "");
+    const attr = key ? mark("images:" + key, "场景图片", src, "image") : "";
+    return src
+      ? `<img class="scene vScene" src="${e(src)}" alt="${e(text(key, "Dinbye"))}"${attr}>`
+      : `<div class="scene s${i}"${attr}></div>`;
+  };
   const groupsList = Object.entries(groups),
     navGroups = groupsList.map(([g, v]) => a(cat + "/" + g, l(v))).join("");
   const uses = industries.map(([slug, h, cn, g, idx, txt, z, ...more]) => [
-    t(h, cn),
-    zh ? z : more[langs.indexOf(code) - 2] || txt,
+    text("use:" + slug, t(h, cn)),
+    text("usebody:" + slug, zh ? z : more[langs.indexOf(code) - 2] || txt),
     g,
     slug,
     idx,
@@ -215,21 +227,37 @@ export function render(
       .join("");
   const ops = (p, size = "") =>
     `<div class="ops"><button data-add="${p.id}" data-size="${e(size)}">＋ ${add}</button><button data-compare="${p.id}" data-size="${e(size)}">⇄ ${comparison}</button><button data-fav="${p.id}" aria-label="${w.saved}" aria-pressed="false">♡</button></div>`;
-  const industryLinks = `<div class="sectors">${uses.map(([h, , , slug]) => a(sol + "/" + slug, h + icon("up"))).join("")}</div>`;
-  const nav = `<header><div class="wrap bar">${a(home, logo)}<nav><details><summary>${label}${icon("down")}</summary><div>${a(cat, all) + navGroups}</div></details><details><summary>${solutions}${icon("down")}</summary><div>${uses.map(([x, , , slug]) => a(sol + "/" + slug, x)).join("")}</div></details><details><summary>${resources}${icon("down")}</summary><div>${a(res, t("Display Guides", "选型指南")) + a(pre + "/downloads", downloads) + a(pre + "/compare", comparison) + a(pre + "/list", cart) + a(pre + "/saved", w.saved) + a(pre + "/policies", w.legal) + a(pre + "/quote?intent=distributor", w.distributor)}</div></details>${a(pre + "/about", about)}</nav><div class="tools"><button id="find" aria-label="${search}">${icon("search")}</button>${language}<a class="basket" href="${pre}/list" aria-label="${cart}"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65"><path d="M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 1 1 8 0v4"/></svg><b id="count">0</b></a>${a(q, request + icon("up"), "btn small")}<button id="menu" aria-label="Menu" aria-expanded="false">${icon("menu")}</button></div></div></header>
+  const industryLinks = `<div class="sectors">${uses.map(([h, , , slug]) => a(sol + "/" + slug, txt("use:" + slug, h, "行业名称") + icon("up"))).join("")}</div>`;
+  const nav = `<header><div class="wrap bar">${a(home, `<span${mark("settings:main:logo", "品牌 Logo", s.logo, "image")}>${logo}</span>`)}<nav><details><summary>${txt("nav-label", label, "导航文字")}${icon("down")}</summary><div>${a(cat, all) + navGroups}</div></details><details><summary>${txt("nav-solutions", solutions, "导航文字")}${icon("down")}</summary><div>${uses.map(([x, , , slug]) => a(sol + "/" + slug, e(x))).join("")}</div></details><details><summary>${txt("nav-resources", resources, "导航文字")}${icon("down")}</summary><div>${a(res, t("Display Guides", "选型指南")) + a(pre + "/downloads", downloads) + a(pre + "/compare", comparison) + a(pre + "/list", cart) + a(pre + "/saved", w.saved) + a(pre + "/policies", w.legal) + a(pre + "/quote?intent=distributor", w.distributor)}</div></details>${a(pre + "/about", txt("nav-about", about, "导航文字"))}</nav><div class="tools"><button id="find" aria-label="${search}">${icon("search")}</button>${language}<a class="basket" href="${pre}/list" aria-label="${cart}"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65"><path d="M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 1 1 8 0v4"/></svg><b id="count">0</b></a>${button("nav-quote", request, q, icon("up"), "btn small")}<button id="menu" aria-label="Menu" aria-expanded="false">${icon("menu")}</button></div></div></header>
  <dialog id="lookup"><form action="${cat}">${icon("search")}<input name="q" type="search" placeholder="${search}" autofocus required><button aria-label="${search}">${arrow}</button><button type="button" id="close" aria-label="Close">${icon("close")}</button></form></dialog>`;
   const contact = [
-    s.email && a("mailto:" + e(s.email), e(s.email)),
-    s.phone && a("tel:" + e(s.phone), e(s.phone)),
+    s.email &&
+      a(
+        "mailto:" + e(s.email),
+        `<span${mark("settings:main:email", "联系邮箱", s.email, "contact")}>${e(s.email)}</span>`,
+      ),
+    s.phone &&
+      a(
+        "tel:" + e(s.phone),
+        `<span${mark("settings:main:phone", "联系电话", s.phone, "contact")}>${e(s.phone)}</span>`,
+      ),
     s.whatsapp && a("https://wa.me/" + e(s.whatsapp), "WhatsApp ↗"),
   ]
     .filter(Boolean)
     .join("");
   const footer = (links3) =>
-    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${t("Commercial display solutions", "商用显示解决方案")}</p></div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(q, request + " ↗") + contact}</div></div>${links3}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
+    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${txt("footer", t("Commercial display solutions", "商用显示解决方案"), "页脚简介")}</p></div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(q, request + " ↗") + contact}</div></div>${links3}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
   const kicker = (x) => `<div class="kicker">${e(x)}</div>`;
-  const intro = (h, k = "Dinbye") =>
-    `<div class="intro">${kicker(k)}<h1>${e(h)}</h1></div>`;
+  const intro = (h, k = "Dinbye", m = "") =>
+    `<div class="intro">${kicker(k)}<h1${m}>${e(h)}</h1></div>`;
+  const pageHeading = (key, heading) => {
+    const value = text(key, heading);
+    return intro(
+      value,
+      "Dinbye",
+      mark("text:" + code + ":" + key, "页面主标题", value),
+    );
+  };
   const product = (p) => pre + "/product/" + p.id;
   const sizeText = (p) =>
     p.sizes
@@ -241,7 +269,7 @@ export function render(
   const card = (p) =>
     a(
       product(p),
-      `<div class="pic"><img loading="lazy" alt="${e(name(p))}" src="${e(p.image)}"></div><small>${l(groups[p.group])}</small><h3>${e(name(p))} ${icon("up")}</h3><p>${e(sizeText(p))}</p>`,
+      `<div class="pic"><img${item("products", p, "image", p.image, "产品主图")} loading="lazy" alt="${e(name(p))}" src="${e(p.image)}"></div><small>${l(groups[p.group])}</small><h3><span${item("products", p, "name", name(p), "产品名称")}>${e(name(p))}</span> ${icon("up")}</h3><p>${e(sizeText(p))}</p>`,
       "card",
     );
   const grid = (arr) =>
@@ -257,13 +285,13 @@ export function render(
       .map((p) =>
         a(
           res + "/" + p.id,
-          `<img src="${e(p.image)}" alt="${e(name(p))}"><div><h3>${e(name(p))}</h3><p>${e(copy(p).split("\n")[0])}</p></div>${arrow}`,
+          `<img${item("posts", p, "image", p.image, "文章封面")} src="${e(p.image)}" alt="${e(name(p))}"><div><h3${item("posts", p, "name", name(p), "文章标题")}>${e(name(p))}</h3><p${item("posts", p, "text", copy(p), "文章正文 · 首段作为摘要")}>${e(copy(p).split("\n")[0])}</p></div>${arrow}`,
           "article",
         ),
       )
       .join("");
-  const heading = (x, u, y) =>
-    `<div class="row head"><h2>${x}</h2>${a(u, y + arrow, "more")}</div>`;
+  const heading = (x, u, y, k) =>
+    `<div class="row head"><h2>${k ? txt(k, x, "模块标题") : e(x)}</h2>${k ? button(k + "-link", y, u, arrow, "more") : a(u, e(y) + arrow, "more")}</div>`;
   const frame = (x) => `<div class="wrap section">${x}</div>`;
   let body = "",
     title = "",
@@ -312,43 +340,34 @@ export function render(
       : zh
         ? "Dinbye | 交互平板与商用显示解决方案"
         : s.seo;
-    const hasE = products.some((x) => x.id === "e-series");
-    const slides = [
-      [
-        hasE ? "E Series  /  V100" : "Dinbye",
-        regionalCopy?.[0] || t(s.title, s.cnTitle),
-        desc,
-        hasE ? product({ id: "e-series" }) : cat,
-        hasE ? t("Explore E Series", "探索 E 系列") : all,
-        -1,
-      ],
-      [
-        t("Commercial LCD", "商用液晶屏"),
-        t("Digital\nSignage", "数字标牌"),
-        uses[2][1],
-        cat + "/signage",
-        t("Explore signage", "查看数字标牌"),
-        1,
-      ],
-      [
-        t("Large format", "大型显示"),
-        t("Video Walls\n& LED", "拼接屏与 LED"),
-        uses[5][1],
-        cat + "/walls",
-        t("Explore video walls", "查看拼接屏"),
-        3,
-      ],
-    ];
-    body = `<section class="hero" aria-roledescription="carousel">${slides.map(([k, h, d, u, b, i], n) => `<div class="slide" ${n ? "hidden" : ""}>${i === -1 ? `<img class="heroimg" fetchpriority="high" src="${e(s.hero)}" alt="${e(title)}">` : scene(i)}<div class="wrap heroInner"><div class="copy">${kicker(k)}<h${n ? 2 : 1}>${e(h)}</h${n ? 2 : 1}><p>${e(d)}</p>${btn(u, b)}</div></div></div>`).join("")}
- <div class="wrap control"><button class="prev" aria-label="Previous">${arrow}</button><button class="next" aria-label="Next">${arrow}</button><span id="number">01</span><div class="line"><i></i></div>03</div></section>
- <section class="wrap homeSection">${heading(t("Product Categories", "产品分类"), cat, t("View all products", "查看全部产品"))}<div class="tiles">${groupsList
+    const deck = model(s, options, products),
+      front = deck.slides.find((x) => !x.hidden);
+    const hero = carousel({
+      deck,
+      code,
+      e,
+      arrow,
+      mark,
+      edit: !!options.editFields,
+    });
+    if (front && options.modules.includes("hero")) {
+      photo = front.image || photo;
+      desc = front.words[code].desc || desc;
+    }
+    body = `${hero || '<section class="hero" hidden></section>'}
+ <section class="wrap homeSection">${heading(t("Product Categories", "产品分类"), cat, t("View all products", "查看全部产品"), "categories")}<div class="tiles">${groupsList
    .slice(0, 4)
    .map(([g, v], i) =>
-     a(cat + "/" + g, scene(i) + `<h3>${l(v)} ${icon("up")}</h3>`, "tile"),
+     a(
+       cat + "/" + g,
+       scene(i, "tile:" + g) +
+         `<h3>${txt("tile:" + g, l(v), "分类卡片标题")} ${icon("up")}</h3>`,
+       "tile",
+     ),
    )
    .join("")}</div></section>
- <section class="wrap homeSection">${heading(t("Featured Products", "精选产品"), cat, all)}${grid(products.slice(0, 3))}</section>
- <section class="wrap section">${heading(t("Display Guides", "选型指南"), res, resources)}${articles(posts.slice(0, 2))}</section>`;
+ <section class="wrap homeSection">${heading(t("Featured Products", "精选产品"), cat, all, "featured")}${grid(products.slice(0, 3))}</section>
+ <section class="wrap section">${heading(t("Display Guides", "选型指南"), res, resources, "articles")}${articles(posts.slice(0, 2))}</section>`;
     const sections = Object.fromEntries(
       body
         .split("</section>")
@@ -362,11 +381,15 @@ export function render(
           ];
         }),
     );
-    sections.industries = `<section data-block="industries" class="wrap homeSection">${heading(solutions, sol, t("Explore solutions", "行业方案"))}${industryLinks}</section>`;
-    sections.cta = `<section data-block="cta" class="wrap ribbon"><h2>${t("Talk to us", "联系我们")}</h2>${btn(q, request)}</section>`;
-    sections.banner = `<section data-block="banner" class="wrap homeSection banner">${rich(zh ? options.bannerCn || options.banner || "" : options[code + "Banner"] || options.banner || "")}</section>`;
+    sections.industries = `<section data-block="industries" class="wrap homeSection">${heading(solutions, sol, t("Explore solutions", "行业方案"), "industries")}${industryLinks}</section>`;
+    sections.cta = `<section data-block="cta" class="wrap ribbon"><h2>${txt("cta", t("Talk to us", "联系我们"), "联系横幅标题")}</h2>${button("cta-link", request, q, arrow)}</section>`;
+    const banner = zh
+      ? options.bannerCn || options.banner || ""
+      : options[code + "Banner"] || options.banner || "";
+    sections.banner = `<section data-block="banner" class="wrap homeSection banner"${mark("options:main:" + (zh ? "bannerCn" : code === "en" ? "banner" : code + "Banner"), "自定义图文", banner, "rich")}>${rich(banner)}</section>`;
     body = options.modules.map((k) => sections[k]).join("");
-    if (!options.modules.includes("hero")) body = frame(intro(title)) + body;
+    if (!options.modules.includes("hero") || !hero)
+      body = frame(intro(title)) + body;
     if (opt.preview)
       body += Object.keys(sections)
         .filter((k) => !options.modules.includes(k))
@@ -378,7 +401,7 @@ export function render(
   } else if (path === "/downloads") {
     title = downloads;
     body = frame(
-      intro(downloads) +
+      pageHeading("head-downloads", downloads) +
         (v.catalogCTA ? btn(q + "?intent=catalog", w.catalog) : "") +
         `<div class="ribbon"><div><h2>${t("Product catalog", "产品目录")}</h2><small>Dinbye · English · PDF</small></div><button class="btn" data-pdf="all">${icon("download")} PDF</button></div>${docs()}<input id="docFilter" placeholder="${search}">${products.map((p) => `<div class="dl"><img src="${e(p.image)}" alt="${e(name(p))}">${a(product(p), e(name(p)))}<button data-pdf="${p.id}">${icon("download")} EN · PDF</button></div>`).join("")}`,
     );
@@ -408,7 +431,7 @@ export function render(
       ),
     ].sort((a, b) => a - b);
     body = frame(
-      intro(title) +
+      pageHeading("head-products" + (g ? ":" + g : ""), title) +
         `<div class="tabs">${a(cat, all, g ? "" : "sel") + groupsList.map(([k, v]) => a(cat + "/" + k, l(v), k === g ? "sel" : "")).join("")}</div>
  <form class="filter"><input name="q" placeholder="${search}" value="${e(param("q"))}"><select name="size" aria-label="Size"><option value="">${t("All sizes", "所有尺寸")}</option>${sizes.map((x) => `<option value="${e(x)}" ${sz === x ? "selected" : ""}>${e(x)}″</option>`).join("")}</select><button class="btn">${icon("search")}</button>${a(cat + (g ? "/" + g : ""), t("Reset", "重置"))}</form><p>${list.length} ${t("results", "条结果")}</p>` +
         grid(list) +
@@ -474,8 +497,8 @@ export function render(
         .join("")}</table>`;
     }
     body =
-      frame(`<div class="crumb">${a(cat, label)} / ${a(cat + "/" + p.group, l(groups[p.group]))} / ${e(title)}</div><div class="split"><div><div class="pic"><img id="mainpic" src="${e(p.image)}" alt="${e(title)}"></div>${list.length > 1 ? `<div class="thumbs">${list.map((x, i) => `<button data-src="${e(x)}"><img src="${e(x)}" alt="${i + 1}"></button>`).join("")}</div>` : ""}</div>
- <div>${kicker(l(groups[p.group]))}<h1>${e(title)}</h1><div class="rich">${rich(desc)}</div><div class="tabs">${sizes.map((x) => a(product(p) + "?size=" + encodeURIComponent(x), e(x) + "″", selected === x ? "sel" : "")).join("")}</div>${btn(q + "?id=" + id + "&amp;size=" + encodeURIComponent(selected), request)} <button class="print more">${icon("download")} ${t("Print / Save PDF", "打印或存为 PDF")}</button></div></div>
+      frame(`<div class="crumb">${a(cat, label)} / ${a(cat + "/" + p.group, l(groups[p.group]))} / ${e(title)}</div><div class="split"><div><div class="pic"><img${item("products", p, "image", p.image, "产品主图")} id="mainpic" src="${e(p.image)}" alt="${e(title)}"></div>${list.length > 1 ? `<div class="thumbs">${list.map((x, i) => `<button data-src="${e(x)}"><img src="${e(x)}" alt="${i + 1}"></button>`).join("")}</div>` : ""}</div>
+ <div>${kicker(l(groups[p.group]))}<h1${item("products", p, "name", title, "产品名称")}>${e(title)}</h1><div class="rich"${item("products", p, "text", desc, "产品介绍")}>${rich(desc)}</div><div class="tabs">${sizes.map((x) => a(product(p) + "?size=" + encodeURIComponent(x), e(x) + "″", selected === x ? "sel" : "")).join("")}</div>${btn(q + "?id=" + id + "&amp;size=" + encodeURIComponent(selected), request)} <button class="print more">${icon("download")} ${t("Print / Save PDF", "打印或存为 PDF")}</button></div></div>
  <div class="choiceRow">${a(q + "?intent=sample&amp;id=" + id, w.sample)} ${a(q + "?intent=meeting&amp;id=" + id, w.meeting)}</div><div class="configBar">${ops(p, selected)}<button class="doc" data-pdf="${p.id}">${icon("download")} EN · PDF</button>${docs(p.id)}</div>
  ${p.video ? `<div class="external" data-video="${e(p.video)}"><button data-options>${w.video} · ${e(new URL(p.video).hostname)}</button></div>` : ""}
  <div class="spec" id="specs"><h2>${t("Specifications", "产品规格")}</h2>${extra}<table>${data || row(label, title)}</table><p>${t("Images are illustrative. Confirm options and mounting dimensions before ordering.", "图片仅供参考，订购前请确认选配项和安装尺寸。")}</p></div>
@@ -503,11 +526,11 @@ export function render(
     title = solutions;
     items = uses.map(([h, , , slug]) => [h, sol + "/" + slug]);
     body = frame(
-      intro(title) +
+      pageHeading("head-solutions", title) +
         uses
           .map(
             ([h, d, g, slug, n], i) =>
-              `<div class="split use" id="use${i}">${scene(n)}<div><h2>${h}</h2><p>${d}</p>${btn(sol + "/" + slug, t("Project planning", "方案详情"))}</div></div>`,
+              `<div class="split use" id="use${i}">${scene(n, "use:" + slug)}<div><h2>${txt("use:" + slug, h, "行业名称")}</h2><p>${txt("usebody:" + slug, d, "行业介绍")}</p>${button("solution:" + slug, t("Project planning", "方案详情"), sol + "/" + slug, arrow)}</div></div>`,
           )
           .join(""),
     );
@@ -517,13 +540,13 @@ export function render(
     trail = [[solutions, sol]];
     desc = d;
     body = frame(
-      `<div class="split use">${scene(n)}<div>${intro(h, solutions)}<p>${d}</p><p>${t("Please confirm the mounting position, viewing distance and power supply with your installer.", "请与安装方核实安装位置、观看距离和供电情况。")}</p>${btn(q, request)}</div></div>${heading(label, cat + "/" + g, l(groups[g]))}${grid(products.filter((x) => x.group === g).slice(0, 3))}${guide.links(g)}${industryLinks}`,
+      `<div class="split use">${scene(n, "use:" + id)}<div>${intro(h, solutions, mark("text:" + code + ":use:" + id, "行业名称", h))}<p>${txt("usebody:" + id, d, "行业介绍")}</p><p>${t("Please confirm the mounting position, viewing distance and power supply with your installer.", "请与安装方核实安装位置、观看距离和供电情况。")}</p>${btn(q, request)}</div></div>${heading(label, cat + "/" + g, l(groups[g]))}${grid(products.filter((x) => x.group === g).slice(0, 3))}${guide.links(g)}${industryLinks}`,
     );
   } else if (path === "/about") {
-    title = about + " Dinbye";
+    title = text("about", about + " Dinbye");
     desc = regionalCopy?.[2] || t(s.about, s.cnAbout);
     body = frame(
-      `<div class="split use">${scene(0)}<div>${intro(title)}${paragraphs(desc)}<div class="directory">${extra3.company}</div>${["company", "address", "oem", "certs", "warranty"].map((k) => rich(options[k] || "")).join("")}${btn(q, request)}</div></div>`,
+      `<div class="split use">${scene(0, "about")}<div>${intro(title, "Dinbye", mark("text:" + code + ":about", "关于页面标题", title))}<div${mark(zh ? "settings:main:cnAbout" : code === "en" ? "settings:main:about" : "options:main:" + code + "About", "品牌介绍", desc, "paragraph")}>${paragraphs(desc)}</div><div class="directory">${extra3.company}</div>${["company", "address", "oem", "certs", "warranty"].map((k) => (options[k] ? `<div${mark("options:main:" + k, "公司资料", options[k], "rich")}>${rich(options[k])}</div>` : "")).join("")}${button("about-link", request, q, arrow)}</div></div>`,
     );
   } else if (path === "/resources") {
     title = resources;
@@ -532,7 +555,7 @@ export function render(
       ...posts.map((p) => [name(p), res + "/" + p.id]),
     ];
     body = frame(
-      intro(title) +
+      pageHeading("head-resources", title) +
         guide.links() +
         articles(posts) +
         `<div class="use">${btn(cat, t("Find printable product sheets", "查看可打印产品规格"))}</div>`,
@@ -545,7 +568,7 @@ export function render(
     desc = copy(p);
     photo = p.image;
     body = frame(
-      `<article>${a(res, "← " + resources)}${intro(title)}<div class="pic"><img src="${e(photo)}" alt="${e(title)}"></div>${rich(desc)}${guide.links(id === "shopfront" ? "window" : ["plan-a-room", "meeting-room-rfq", "delivery-access"].includes(id) ? "panels" : "")}${btn(q, request)}<div class="directory">${products
+      `<article>${a(res, "← " + resources)}${intro(title, "Dinbye", item("posts", p, "name", title, "文章标题"))}<div class="pic"><img${item("posts", p, "image", photo, "文章封面")} src="${e(photo)}" alt="${e(title)}"></div><div${item("posts", p, "text", desc, "文章正文")}>${rich(desc)}</div>${guide.links(id === "shopfront" ? "window" : ["plan-a-room", "meeting-room-rfq", "delivery-access"].includes(id) ? "panels" : "")}${btn(q, request)}<div class="directory">${products
         .filter((x) =>
           [x.id, x.name.split(" ")[0]].some(
             (term) =>
@@ -562,7 +585,7 @@ export function render(
     const field = (k, n, type = "text", required = true, value = "") =>
       `<label>${n}${required ? " *" : ""}<input name="${k}" type="${type}" maxlength="150" ${required ? "required" : ""} value="${e(value)}"></label>`;
     body =
-      frame(`<div class="split quote"><div>${intro(title)}<p>${t("Tell us about the space, screen size and quantity. We’ll help you narrow down the options.", "请告诉我们应用场景、屏幕尺寸与数量，我们将协助您选型。")}</p><div class="contacts">${contact}</div></div><form id="quote">
+      frame(`<div class="split quote"><div>${pageHeading("head-quote", title)}<p>${txt("quote-intro", t("Tell us about the space, screen size and quantity. We’ll help you narrow down the options.", "请告诉我们应用场景、屏幕尺寸与数量，我们将协助您选型。"), "询价说明")}</p><div class="contacts">${contact}</div></div><form id="quote">
  ${field("name", t("Full name", "姓名"))}${field("email", t("Work email", "工作邮箱"), "email")}${field("company", t("Company", "公司"), "text", false)}${field("country", t("Country / region", "国家或地区"), "text", false)}
  <label class="span">${zh ? "需求类型" : request}<select name="intent">${["quote", "sample", "meeting", "distributor", "catalog", "support"].map((k) => `<option value="${k}" ${param("intent") === k ? "selected" : ""}>${w[k]}</option>`).join("")}</select></label><label class="span" id="timeField" hidden>${w.schedule}<input name="schedule" maxlength="120"></label>
  <label class="span">${label}<select name="product"><option value="">${t("Help me choose", "需要选型建议")}</option>${products.map((p) => `<option ${p.id === param("id") ? "selected" : ""} value="${e(p.name)}">${e(name(p))}</option>`).join("")}</select></label>
@@ -643,6 +666,11 @@ export function render(
     result.html = result.html.replace(
       /(<a href=")(\/[a-z0-9/-]+)(?=[?#"])/g,
       (_, start, key) => start + actual(key, options),
+    );
+  if (options.editFields)
+    result.html = result.html.replace(
+      /<script\b[^>]*>[\s\S]*?<\/script>/gi,
+      "",
     );
   return result;
 }

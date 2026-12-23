@@ -80,6 +80,9 @@ function guard(fn) {
   };
 }
 function login(msg = "") {
+  try {
+    localStorage.removeItem("dinbye-editor-hint");
+  } catch {}
   clearInterval(roomTimer);
   editor.innerHTML = "";
   db = null;
@@ -175,7 +178,7 @@ function upload(k, label, x) {
 }
 function settings() {
   const s = db.settings;
-  return `<form id="settings" class="box form"><h3 class="span">品牌与首页</h3><div class="span preview"><div class="row">首页预览 · 仅保存后公开 <button type="button" id="language">查看中文版</button></div><div><iframe id="live" title="首页预览"></iframe></div></div>
+  return `<form id="settings" class="box form"><h3 class="span">品牌与首页</h3><p class="span">这里维护原始主图与文案。调整轮播顺序后，原始主图可能已移动、隐藏或删除。<a href="/admin/edit" class="more">进入前台编辑，管理当前轮播 ↗</a></p><div class="span preview"><div class="row">首页预览 · 仅保存后公开 <button type="button" id="language">查看中文版</button></div><div><iframe id="live" title="首页预览"></iframe></div></div>
  ${upload("logo", "品牌 Logo · 留空使用 Dinbye 标志", s.logo)}${upload("hero", "首页首图 · 建议比例 2.65:1，主体靠右", s.hero)}
  ${field("title", "英文主标题 · 建议两行", s.title, "area", 'required maxlength="45"')}${field("cnTitle", "中文主标题", s.cnTitle, "text", 'required maxlength="18"')}${field("seo", "英文首页 SEO 标题", s.seo, "text", "required")}
  ${field("subtitle", "英文副标题", s.subtitle, "area", 'maxlength="120"')}${field("cnSubtitle", "中文副标题", s.cnSubtitle, "area", 'maxlength="60"')}
@@ -422,9 +425,14 @@ function excel() {
   });
 }
 function show() {
+  try {
+    if (["admin", "editor"].includes(db.role))
+      localStorage.setItem("dinbye-editor-hint", "1");
+    else localStorage.removeItem("dinbye-editor-hint");
+  } catch {}
   clearInterval(roomTimer);
   if (!accessible(tab)) tab = "home";
-  panel.innerHTML = `<aside>${logo}<small>百壹独立站 3.1 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
+  panel.innerHTML = `<aside>${logo}<small>百壹独立站 4.0 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
     pages,
   )
     .map(([k, v], i) =>
@@ -434,13 +442,17 @@ function show() {
     )
     .join(
       "",
-    )}</div><button id="logout">退出登录</button></aside><section class="workspace"><div class="row top"><h2>${pages[tab]}</h2><div class="actions"><button id="refresh">刷新</button><a class="btn small" target="_blank" href="/">查看网站 ↗</a></div></div>${tab === "home" ? home() : tab === "settings" ? settings() : panels2[tab] ? '<div id="proPanel"></div>' : list()}</section>`;
+    )}</div><button id="logout">退出登录</button></aside><section class="workspace"><div class="row top"><h2>${pages[tab]}</h2><div class="actions">${["admin", "editor"].includes(db.role) ? '<a class="btn small vEdit" href="/admin/edit">✎ 前台编辑</a>' : ""}<button id="refresh">刷新</button><a class="btn small" target="_blank" href="/">查看网站 ↗</a></div></div>${tab === "home" ? home() : tab === "settings" ? settings() : panels2[tab] ? '<div id="proPanel"></div>' : list()}</section>`;
   renderExtra().catch((err) => toast(err.message));
   if (["editor", "support"].includes(db.role))
     $$('[data-go="leads"]').forEach((n) => n.remove());
   $$("[data-go]").forEach(
     (el) =>
       (el.onclick = guard(async () => {
+        if (el.dataset.go === "canvas") {
+          location.href = "/admin/edit";
+          return;
+        }
         tab = el.dataset.go;
         offset = 0;
         await load();
@@ -465,15 +477,18 @@ function show() {
     observer.observe(frame.parentElement);
     function preview() {
       const doc = frame.contentDocument;
-      if (!doc?.querySelector(".copy")) return;
+      const lead = doc?.querySelector('[data-slide="lead"]');
+      if (!lead) return;
+      doc.querySelectorAll(".slide").forEach((n) => (n.hidden = n !== lead));
       const values = Object.fromEntries(new FormData($("#settings")));
-      doc.querySelector(".copy h1").textContent = previewCN
+      lead.querySelector(".copy h1,.copy h2").textContent = previewCN
         ? values.cnTitle
         : values.title;
-      doc.querySelector(".copy p").textContent = previewCN
-        ? values.cnSubtitle
-        : values.subtitle;
-      doc.querySelector(".heroimg").src = values.hero;
+      if (lead.querySelector(".copy p"))
+        lead.querySelector(".copy p").textContent = previewCN
+          ? values.cnSubtitle
+          : values.subtitle;
+      lead.querySelector(".heroimg").src = values.hero;
       if (values.logo)
         doc.querySelector(".bar a").innerHTML =
           '<img class="logo" src="' + e(values.logo) + '" alt="Dinbye">';

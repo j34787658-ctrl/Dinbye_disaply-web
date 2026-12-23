@@ -523,3 +523,161 @@ article.guideArticle {
     max-width: 75vw;
   }
 }
+
+/* V4 · Adaptive image layers and optional editor shortcut */
+.visualEntry {
+  position: fixed;
+  bottom: 18px;
+  left: 18px;
+  z-index: 33;
+  background: #172136;
+  color: white;
+  border: 1px solid #ffffff40;
+  box-shadow: 0 6px 28px #131f3333;
+  border-radius: 24px;
+  padding: 10px 17px;
+  font:
+    600 14px/1.5 Inter,
+    Arial,
+    sans-serif;
+}
+.visualEntry:hover {
+  background: #bb3a08;
+  color: #fff;
+}
+.vHeroArt,
+.vHeroArt picture {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+.vHeroArt .heroimg {
+  object-position: var(--focus, 42%) center;
+}
+.vHeroArt .mobileScene {
+  display: none;
+}
+.scene.vScene {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  background: none;
+}
+.slide .heroInner {
+  pointer-events: none;
+}
+.slide .copy > * {
+  pointer-events: auto;
+}
+.slide .copy :is(h1, h2, p, .btn),
+.answerBlock,
+.vScene + h3 {
+  overflow-wrap: anywhere;
+}
+.slide .copy .btn {
+  white-space: normal;
+  min-height: 42px;
+  height: auto;
+  padding-block: 14px;
+  max-width: 100%;
+}
+.slide .copy p {
+  white-space: pre-line;
+}
+.slide.tone-dark .vHeroArt:after,
+.slide.tone-light .vHeroArt:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #101520e6, #101520a8 38%, transparent 85%);
+  pointer-events: none;
+}
+.slide.tone-light .vHeroArt:after {
+  background: linear-gradient(90deg, #fffffff5, #ffffffa6 38%, transparent 85%);
+}
+.slide.tone-dark,
+.slide.tone-dark .copy p {
+  color: white;
+  background-color: #121b2b;
+}
+.slide.tone-dark .copy p {
+  background: transparent;
+}
+.hero:has(.tone-dark:not([hidden])) .control,
+.hero:has(.tone-dark:not([hidden])) .control :is(button, span) {
+  color: white;
+  border-color: #fff9;
+}
+.hero:has(.tone-dark:not([hidden])) .control button:hover {
+  background: #fff2;
+}
+@media (min-width: 741px) {
+  .hero .slide {
+    height: auto;
+    min-height: max(448px, min(39.6vw, 900px));
+    max-height: none;
+  }
+  .hero .slide .heroInner {
+    height: auto;
+    min-height: inherit;
+    padding-block: clamp(32px, 3vw, 64px) clamp(84px, 6.5vw, 138px);
+  }
+  .hero .slide .copy h1,
+  .hero .slide .copy h2 {
+    font-size: clamp(38px, 5vw, 105px);
+  }
+  .hero .slide .copy :is(h1, h2):is(:lang(fr), :lang(es), :lang(de)) {
+    font-size: clamp(32px, 4.1vw, 84px);
+  }
+}
+@media (max-width: 740px) {
+  .vHeroArt,
+  .vHeroArt picture {
+    position: static;
+  }
+  .vHeroArt {
+    height: 56vw;
+    width: 100%;
+  }
+  .vHeroArt .heroimg {
+    display: block;
+    object-position: 92% center;
+  }
+  .vHeroArt source + img,
+  .vHeroArt .mobileScene {
+    object-position: 50% center;
+  }
+  .vHeroArt .desktopScene,
+  .vHeroArt:after {
+    display: none;
+  }
+  .hero .control {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    margin: 0;
+    gap: 10px;
+    width: 100%;
+    background: #fff;
+    padding: 10px 5%;
+    border-bottom: 1px solid #ddd;
+  }
+  .hero:has(.tone-dark:not([hidden])) .control {
+    background: #121b2b;
+  }
+  .slide .copy .btn {
+    padding-block: 10px;
+  }
+  .slide .heroInner {
+    padding-bottom: 24px;
+  }
+  .hero .control button {
+    font-size: 14px;
+  }
+}
+@media print {
+  .visualEntry {
+    display: none;
+  }
+}
