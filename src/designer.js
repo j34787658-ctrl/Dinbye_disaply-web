@@ -1,3 +1,5 @@
+import { postPath } from "./layout.js";
+import { groups } from "./catalog.js";
 import { model, cleanVisual } from "./visual.js";
 import { render, links } from "./render.js";
 import { actual, splitPath } from "./languages.js";
@@ -10,7 +12,7 @@ const editablePages = (d) =>
   ).filter(
     (x) =>
       x === "/" ||
-      /^\/(products|solutions|product|resources|about|quote|downloads)(\/|$)/.test(
+      /^\/(products|solutions|product|resources|articles|news|about|quote|downloads)(\/|$)/.test(
         x,
       ),
   );
@@ -90,7 +92,10 @@ export async function designAPI({
         .map((x) => ["/product/" + x.id, "产品 · " + (x.cn || x.name)]),
       ...d.posts
         .filter((x) => x.active)
-        .map((x) => ["/resources/" + x.id, "文章 · " + (x.cn || x.name)]),
+        .map((x) => [
+          postPath(x),
+          (x.channel === "news" ? "新闻 · " : "文章 · ") + (x.cn || x.name),
+        ]),
     ]);
     const aliases = Object.fromEntries(
       Object.keys(d.options.seoPages || {}).map((k) => [
@@ -105,6 +110,8 @@ export async function designAPI({
       labels,
       aliases,
       media,
+      groups,
+      homeBlocks: model(d.settings, d.options, d.products).layouts["/"],
       homepage: d.options.modules.includes("hero"),
       max: env.FILES ? 5000000 : 800000,
       saved: saved
@@ -136,6 +143,10 @@ export async function designAPI({
   const originalDeck = model(d.settings, d.options, d.products);
   const beforeSettings = JSON.stringify(d.settings),
     pending = new Map();
+  if (!vis.layouts["/"]) vis.layouts["/"] = originalDeck.layouts["/"];
+  d.options.modules = vis.layouts["/"]
+    .filter((x) => !x.hidden)
+    .map((x) => x.id);
   d.options.visual = vis;
   if (lead) {
     const w = lead.words;

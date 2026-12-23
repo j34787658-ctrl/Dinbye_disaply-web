@@ -26,6 +26,8 @@ const names = {
   "/products": "产品中心",
   "/about": "关于我们",
   "/resources": "文章与指南",
+  "/articles": "文章中心",
+  "/news": "行业新闻",
   "/solutions": "行业方案",
   "/quote": "询价页面",
   "/downloads": "下载中心",
@@ -187,7 +189,7 @@ function shop() {
  <div class="work"><main><div class="strip"><span id="path"></span><div class="devices">${tool("desktop", "桌面", "desktop")}${tool("tablet", "平板", "tablet")}${tool("phone", "手机", "phone")}</div><a target="_blank" rel="noopener" id="online">查看线上页面 ${icon("out")}</a></div>
  <div id="stage"><div id="window"><iframe id="view" title="可视化网页" sandbox="allow-same-origin"></iframe></div><div id="wait" hidden>生成预览…</div></div>
  <div class="hint">${icon("pen")}<span id="hint">点击标题直接输入，点击图片或按钮查看设置。所有页面共用一次发布。</span></div></main>
- <aside><div class="tabs"><button id="properties">内容设置</button><button id="slides">首页轮播 <span id="count"></span></button></div><div id="inspector"></div></aside></div>
+ <aside><div class="tabs"><button id="layout">页面布局</button><button id="properties">内容设置</button><button id="slides">首页轮播 <span id="count"></span></button></div><div id="inspector"></div></aside></div>
  <input type="file" hidden id="file" accept="image/png,image/webp,image/jpeg"><datalist id="targets">${state.pages.map((p) => `<option value="${esc(p)}">${esc(pageTitle(p))}</option>`).join("")}</datalist>`;
   $("#page").value = page;
   $("#page").onchange = (e) => {
@@ -211,6 +213,11 @@ function shop() {
       "确认发布",
       () => store("publish"),
     );
+  $("#layout").onclick = () => {
+    selected = "";
+    highlight("");
+    inspector("layout");
+  };
   $("#slides").onclick = () => {
     if (page !== "/") {
       page = "/";
@@ -306,7 +313,12 @@ function offerResume() {
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       return;
     }
-    change(() => (design = structuredClone(item.draft)));
+    change(
+      () => (
+        (design = structuredClone(item.draft)),
+        (design.visual.layouts ??= { "/": structuredClone(state.homeBlocks) })
+      ),
+    );
     saved = pack();
     current = deck()[0]?.id;
     selected = "";
@@ -573,12 +585,20 @@ async function refresh(top = false, panel) {
       if (current) gotoSlide(current, false);
       highlight(selected);
       frame().contentWindow.scrollTo(0, scroll);
+      if (panel === "layout" && layoutFocus) locateBlock(layoutFocus);
       wait.hidden = true;
       $(".work").inert = busy;
       $(".commands").inert = false;
     };
     frame().srcdoc = result.html;
-    inspector(panel || (!selected && page === "/" ? "deck" : "field"));
+    inspector(
+      panel ||
+        (!selected && $("#layout")?.classList.contains("on")
+          ? "layout"
+          : !selected && page === "/"
+            ? "deck"
+            : "field"),
+    );
   } catch (err) {
     if (seq === token) {
       wait.hidden = true;
@@ -613,7 +633,7 @@ function deckPanel() {
   const list = deck();
   return `<div class="row spread"><h2>首页轮播</h2><button id="add" class="accent">${icon("plus")}添加一张</button></div>
  <p>点击卡片更换图文和按钮。拖动卡片或用箭头调整顺序，各语言共用排列和图片。</p>
- ${state.homepage ? "" : '<p class="warn">轮播模块已关闭，请先在后台「可视化装修」中打开。</p>'}
+ ${(design.visual.layouts?.["/"] || state.homeBlocks).some((b) => b.id === "hero" && !b.hidden) ? "" : '<p class="warn">轮播模块已关闭，请先在「页面布局」中添加或显示首页轮播。</p>'}
  <div class="cards">${
    list
      .map(
@@ -676,7 +696,11 @@ function normalPanel() {
     button = x.kind === "button";
   const jump = /^(products|posts):/.test(selected)
     ? prefix() +
-      (selected.startsWith("products:") ? "/product/" : "/resources/") +
+      (selected.startsWith("products:")
+        ? "/product/"
+        : state.pages.includes("/news/" + keyParts(selected)[1])
+          ? "/news/"
+          : "/resources/") +
       keyParts(selected)[1]
     : "";
   const native =
@@ -810,9 +834,11 @@ function inspector(which) {
   const isDeck = which === "deck",
     target = selected.startsWith("slide:") && slide(current);
   $("#count").textContent = deck().length;
-  $("#properties").classList.toggle("on", !isDeck);
+  $("#layout").classList.toggle("on", which === "layout");
+  $("#properties").classList.toggle("on", !isDeck && which !== "layout");
   $("#slides").classList.toggle("on", isDeck);
   const el = $("#inspector");
+  if (which === "layout") return layoutPanel(el);
   if (isDeck && page !== "/") return;
   el.innerHTML = isDeck
     ? deckPanel()
@@ -995,10 +1021,210 @@ document.addEventListener("keydown", keys);
   const wanted = new URLSearchParams(location.search).get("page") || "/";
   setPage(state.aliases?.[wanted] || wanted);
   shop();
-  await refresh(true);
+  await refresh(
+    true,
+    new URLSearchParams(location.search).get("panel") === "layout"
+      ? "layout"
+      : undefined,
+  );
   if (state.saved) offerResume();
 })().catch(
   (err) =>
     ($("#app").innerHTML =
       `<div class="loading"><h2>无法打开编辑器</h2><p>${esc(err.message)}</p><a class="primary" href="/admin">返回后台登录</a></div>`),
 );
+
+const coreLabels = {
+  hero: "首页轮播",
+  categories: "产品分类",
+  featured: "精选产品",
+  industries: "行业方案",
+  articles: "文章中心",
+  news: "行业新闻",
+  cta: "联系横幅",
+  banner: "自定义图文",
+};
+const newLabels = {
+  split: "左右图文",
+  text: "文本区",
+  picture: "通栏大图",
+  gallery: "图片画廊",
+  catalog: "产品列表",
+  stories: "文章列表",
+  press: "新闻列表",
+  action: "行动横幅",
+  faq: "常见问题",
+};
+const blockLabels = { ...coreLabels, ...newLabels, main: "页面正文" };
+let layoutFocus = "";
+function locateBlock(id) {
+  const section = doc()?.querySelector('[data-block="' + id + '"]');
+  if (section) {
+    section.scrollIntoView({ block: "center" });
+    section.animate(
+      [{ outline: "3px solid #4273f5" }, { outline: "3px solid transparent" }],
+      { duration: 1300 },
+    );
+  }
+}
+function layoutPanel(el) {
+  const vis = design.visual,
+    rows = vis.layouts[page] || [{ type: "main", id: "main" }];
+  const selectedRow = rows.find((r) => r.id === layoutFocus);
+  const library = [
+    ...Object.keys(newLabels),
+    ...(page === "/"
+      ? Object.keys(coreLabels).filter((id) => !rows.some((r) => r.id === id))
+      : []),
+  ];
+  function apply(fn, next = "") {
+    change(() => {
+      vis.layouts[page] = rows;
+      fn();
+    });
+    layoutFocus = next;
+    selected = "";
+    refresh(false, "layout");
+  }
+  function manage(b) {
+    const custom = !!newLabels[b.type],
+      n = b.type;
+    const pick = (title, k, list, def) =>
+      `<label>${title}<select data-prop="${k}">${options(list, b[k] ?? def)}</select></label>`;
+    const qty = [
+      "catalog",
+      "gallery",
+      "stories",
+      "press",
+      "faq",
+      "articles",
+      "news",
+      "featured",
+    ].includes(n);
+    return `<div class="adjust"><strong>${blockLabels[n]}设置</strong>
+  ${custom ? pick("底色", "tone", { white: "白色", mist: "雾蓝", sand: "暖米", ink: "深蓝" }, "white") + pick("上下留白", "space", { small: "紧凑", regular: "标准", large: "宽松" }, "regular") : ""}
+  ${n === "split" ? pick("图片位置", "side", { left: "靠左", right: "靠右" }, "left") : ["action", "text"].includes(n) ? pick("对齐", "side", { left: "左对齐", center: "居中", right: "右对齐" }, "left") : ""}
+  ${n === "catalog" ? pick("产品分类", "group", { "": "全部分类", ...Object.fromEntries(Object.entries(state.groups).map(([k, v]) => [k, v[1]])) }, "") : ""}
+  ${qty ? pick(["gallery", "faq"].includes(n) ? "项目数量" : "显示上限", "count", Object.fromEntries([1, 2, 3, 4, 5, 6, 8, 9, 12].map((i) => [i, i + " 项"])), n === "articles" ? 2 : 3) : ""}
+  ${["gallery", "catalog", "press", "stories"].includes(n) ? pick("桌面列数", "cols", { 1: "一列", 2: "两列", 3: "三列", 4: "四列" }, 3) : ""}
+  ${custom && !["picture", "gallery", "faq"].includes(n) ? `<label class="check"><input type="checkbox" data-prop="link" ${b.link === false ? "" : "checked"}>显示跳转按钮</label>` : ""}
+  <p>${b.hidden ? "先恢复显示，再编辑内容。" : n === "main" ? "拖动可改变正文位置。保留正文可确保原页面功能正常。" : "点左侧画面中的标题、图片或按钮编辑内容。"} </p></div>`;
+  }
+  el.innerHTML = `<div class="row spread"><h2>页面布局</h2><button id="plusBlock" class="accent">${icon("plus")}添加模块</button></div>
+ <p>${esc(pageTitle(page))} · ${rows.filter((x) => !x.hidden).length} 个可见模块<br>拖动排序，也可用上下箭头。结构与图片由五种语言共用，文字分别编辑。</p>
+ <div id="structure">${rows
+   .map(
+     (
+       b,
+       i,
+     ) => `<div class="blockBox ${b === selectedRow ? "chosen" : ""}" data-row="${i}">
+ <div draggable="true" class="blockTop"><button class="jumpBlock" data-task="locate"><small>${String(i + 1).padStart(2, "0")}</small>${blockLabels[b.type]}${b.hidden ? " · 已隐藏" : ""}</button>
+ <button data-task="up" title="上移" ${!i ? "disabled" : ""}>${icon("up")}</button><button data-task="down" title="下移" ${i === rows.length - 1 ? "disabled" : ""}>${icon("down")}</button></div>
+ ${b.id === "main" ? "" : `<div class="blockOps"><button data-task="locate">定位与设置</button>${newLabels[b.type] ? '<button data-task="copy">复制</button>' : ""}<button data-task="eye">${b.hidden ? "显示" : "隐藏"}</button><button data-task="delete">移除</button></div>`}
+ ${b === selectedRow ? manage(b) : ""}</div>`,
+   )
+   .join("")}</div>
+ <p>动态列表自动读取已发布内容。移除列表不会删除产品、文章或新闻。改完请预览，再发布。</p>`;
+  const limit = () => {
+    if (rows.length < 48) return false;
+    notify("每页最多 48 个模块");
+    return true;
+  };
+  $("#plusBlock").onclick = () => {
+    if (limit()) return;
+    modal.innerHTML = `<div class="row spread"><h2>添加模块</h2><button id="closePicker">关闭</button></div><p>选择版式，添加后可直接改图文。请逐一检查五种语言的内容。</p><label>插入位置<select id="slot">${rows.map((b, i) => `<option value="${i}">在 ${i + 1} · ${blockLabels[b.type]} 前</option>`).join("")}<option selected value="${rows.length}">页面末尾</option></select></label><div id="pickBlocks">${library.map((k) => `<button data-new="${k}"><span class="mini mini-${k}"><i></i><i></i><i></i></span>${blockLabels[k]}</button>`).join("")}</div>`;
+    $("#closePicker").onclick = () => modal.close();
+    all("[data-new]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const type = b.dataset.new,
+            id = coreLabels[type] ? type : "b-" + crypto.randomUUID(),
+            at = +$("#slot").value;
+          modal.close();
+          apply(() => rows.splice(at, 0, { id, type }), id);
+        }),
+    );
+    modal.showModal();
+  };
+  const move = (i, to) => {
+    if (to < 0 || to >= rows.length || i === to) return;
+    const id = rows[i].id;
+    apply(() => rows.splice(to, 0, rows.splice(i, 1)[0]), id);
+  };
+  let drag;
+  all("[data-row]").forEach((box) => {
+    const i = +box.dataset.row,
+      b = rows[i];
+    box.ondragstart = (ev) => {
+      drag = i;
+      ev.dataTransfer.setData("text/plain", b.id);
+    };
+    box.ondragover = (ev) => {
+      ev.preventDefault();
+      box.classList.add("hovered");
+    };
+    box.ondragleave = () => box.classList.remove("hovered");
+    box.ondrop = (ev) => {
+      ev.preventDefault();
+      box.classList.remove("hovered");
+      if (Number.isInteger(drag)) move(drag, i);
+    };
+    box.querySelectorAll("[data-task]").forEach(
+      (btn) =>
+        (btn.onclick = () => {
+          const op = btn.dataset.task;
+          if (op === "locate") {
+            layoutFocus = b.id;
+            layoutPanel(el);
+            locateBlock(b.id);
+            return;
+          }
+          if (["up", "down"].includes(op))
+            return move(i, i + (op === "up" ? -1 : 1));
+          if (op === "copy") {
+            if (limit()) return;
+            const id = "b-" + crypto.randomUUID();
+            return apply(() => {
+              for (const group of ["text", "images", "urls"])
+                for (const [k, v] of Object.entries(vis[group]))
+                  if (k.split(":").includes(b.id))
+                    vis[group][k.replace(b.id, id)] = v;
+              rows.splice(i + 1, 0, { ...structuredClone(b), id });
+            }, id);
+          }
+          if (!b.hidden && rows.filter((r) => !r.hidden).length === 1)
+            return notify("请先添加或显示另一个模块");
+          if (op === "eye") return apply(() => (b.hidden = !b.hidden), b.id);
+          ask(
+            "移除" + blockLabels[b.type] + "？",
+            "自定义模块的图文配置会一并移除。图片文件和原始业务记录保留，发布前可撤销。",
+            "确认移除",
+            () =>
+              apply(() => {
+                if (newLabels[b.type])
+                  for (const group of ["text", "images", "urls"])
+                    for (const k of Object.keys(vis[group]))
+                      if (k.split(":").includes(b.id)) delete vis[group][k];
+                rows.splice(i, 1);
+              }),
+          );
+        }),
+    );
+  });
+  all("[data-prop]").forEach(
+    (x) =>
+      (x.onchange = () =>
+        apply(
+          () =>
+            (selectedRow[x.dataset.prop] =
+              x.type === "checkbox"
+                ? x.checked
+                : ["count", "cols"].includes(x.dataset.prop)
+                  ? Number(x.value)
+                  : x.value),
+          layoutFocus,
+        )),
+  );
+  if (selectedRow)
+    el.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
+}

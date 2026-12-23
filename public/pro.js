@@ -1,4 +1,6 @@
 const panels2 = {
+  layout: "页面布局",
+  keywords: "关键词优化",
   privacy: "隐私中心",
   policies: "政策管理",
   security: "安全中心",
@@ -17,7 +19,15 @@ const panels2 = {
 };
 const scopes = {
   admin: Object.keys(panels2),
-  editor: ["canvas", "builder", "seo", "library", "insights"],
+  editor: [
+    "layout",
+    "keywords",
+    "canvas",
+    "builder",
+    "seo",
+    "library",
+    "insights",
+  ],
   sales: ["crm", "insights"],
   support: ["inbox"],
 };
@@ -25,7 +35,7 @@ const accessible = (k) =>
   scopes[db.role].includes(k) ||
   k === "home" ||
   (["admin", "editor"].includes(db.role) &&
-    ["products", "posts", "settings"].includes(k)) ||
+    ["products", "posts", "news", "settings"].includes(k)) ||
   (["admin", "sales"].includes(db.role) && k === "leads");
 const text2 = (name, title, value, rows = 3) =>
   `<label class="span">${title}<textarea name="${name}" rows="${rows}">${e(value)}</textarea></label>`;
@@ -192,7 +202,11 @@ function downloadJSON(o, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 async function publish(o) {
-  await api("save", { kind: "options", items: [o] });
+  await api("save", {
+    kind: "options",
+    items: [o],
+    settingsVersion: db.settingsVersion,
+  });
   await load();
   toast("设置已发布");
 }
@@ -202,12 +216,40 @@ function builder(el, o) {
     categories: "分类入口",
     featured: "精选产品",
     industries: "行业方案",
-    articles: "选型指南",
+    articles: "文章中心",
+    news: "行业新闻",
     cta: "联系横幅",
     banner: "自定义图文",
   };
+  for (const [i, x] of (o.visual?.layouts?.["/"] || []).entries())
+    if (x.id.startsWith("b-"))
+      blocks[x.id] =
+        "扩展 " +
+        (i + 1) +
+        " · " +
+        ({
+          split: "图文",
+          text: "文本",
+          picture: "大图",
+          gallery: "图集",
+          catalog: "产品",
+          stories: "文章",
+          press: "新闻",
+          action: "横幅",
+          faq: "问答",
+        }[x.type] || "模块");
+  if (
+    !o.newsConfigured &&
+    !o.visual?.layouts?.["/"] &&
+    !o.modules.includes("news")
+  )
+    o.modules.splice(
+      o.modules.includes("cta") ? o.modules.indexOf("cta") : o.modules.length,
+      0,
+      "news",
+    );
   const order = [...new Set([...o.modules, ...Object.keys(blocks)])];
-  el.innerHTML = `<div class="designer"><div class="box"><div class="row"><h3>页面结构</h3><small>拖动或点箭头排序</small></div><div id="blocks">${order.map((k) => `<div draggable="true" data-key="${k}"><span>⠿</span><label><input type="checkbox" ${o.modules.includes(k) ? "checked" : ""}> ${blocks[k]}</label><button data-up>↑</button><button data-down>↓</button></div>`).join("")}</div><div class="row">主题色 <input type="color" id="color" value="${o.accent}"></div><label>图片圆角<input type="range" min="0" max="36" value="${o.radius}" id="radius"></label><label>桌面产品列数${selector("columns", { 2: 2, 3: 3, 4: 4 }, String(o.columns))}</label></div><div class="box"><div class="row"><h3>实时预览</h3><small>仅保存后生效</small></div><div id="stage"><iframe title="装修预览" src="/admin-preview"></iframe></div></div></div>
+  el.innerHTML = `<div class="box journalHead"><strong>新增图文、相册、产品和新闻模块</strong><a href="/admin/edit?panel=layout" class="btn small">进入页面布局 →</a></div><div class="designer"><div class="box"><div class="row"><h3>页面结构</h3><small>拖动或点箭头排序</small></div><div id="blocks">${order.map((k) => `<div draggable="true" data-key="${k}"><span>⠿</span><label><input type="checkbox" ${o.modules.includes(k) ? "checked" : ""}> ${blocks[k]}</label><button data-up>↑</button><button data-down>↓</button></div>`).join("")}</div><div class="row">主题色 <input type="color" id="color" value="${o.accent}"></div><label>图片圆角<input type="range" min="0" max="36" value="${o.radius}" id="radius"></label><label>桌面产品列数${selector("columns", { 2: 2, 3: 3, 4: 4 }, String(o.columns))}</label></div><div class="box"><div class="row"><h3>实时预览</h3><small>仅保存后生效</small></div><div id="stage"><iframe title="装修预览" src="/admin-preview"></iframe></div></div></div>
  <form id="profile" class="box form">${text2("banner", "自定义模块 · 英文，支持 ## 标题和 - 列表", o.banner)}${text2("bannerCn", "自定义模块 · 中文", o.bannerCn)}<h3 class="span">公司与服务 · 显示在关于页面</h3>${[
    ["company", "公司全称"],
    ["address", "地址"],
@@ -238,6 +280,7 @@ function builder(el, o) {
     holder = $("#blocks");
   function update() {
     const doc = frame.contentDocument;
+    o.newsConfigured = true;
     o.modules = $$("[data-key]")
       .filter((x) => x.querySelector("input").checked)
       .map((x) => x.dataset.key);
@@ -478,10 +521,15 @@ function seoPanel(el, o) {
       ...o,
       seoPages: {
         ...o.seoPages,
-        [key()]: { ...item, noindex: f.noindex.checked },
+        [key()]: { ...previous, ...item, noindex: f.noindex.checked },
       },
     };
-    await api("save", { kind: "options", items: [next] });
+    await api("save", {
+      kind: "options",
+      items: [next],
+      settingsVersion: db.settingsVersion,
+    });
+    db.settingsVersion = (await api("state")).settingsVersion;
     o = next;
     db.options = next;
     await populate();
@@ -761,6 +809,7 @@ async function renderExtra() {
     return studio3(el, o);
   const fn = {
     builder,
+    keywords: keywordPanel,
     library: documentsPanel,
     seo: seoPanel,
     backup: backupPanel,

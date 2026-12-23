@@ -1,3 +1,4 @@
+import { postPath } from "./layout.js";
 import { langs, prefix, actual, splitPath } from "./languages.js";
 import { variants } from "./catalog.js";
 import { route } from "./pages.js";
@@ -325,11 +326,14 @@ export function alternates(list) {
 export function sitemap(origin, paths, options, products, posts, e) {
   const records = new Map([
     ...products.map((p) => ["/product/" + p.id, p]),
-    ...posts.map((p) => ["/resources/" + p.id, p]),
+    ...posts.map((p) => [postPath(p), p]),
   ]);
   return (
     `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">` +
     [...new Set(paths)]
+      .filter(
+        (path) => path !== "/news" || posts.some((p) => p.channel === "news"),
+      )
       .map((path) => {
         const record = records.get(path),
           list = variantsFor(path, options, record);
@@ -547,9 +551,15 @@ export function graph({
         ...x,
       })),
     };
-  } else if (path.startsWith("/resources/") || path.startsWith("/guides/")) {
+  } else if (
+    path.startsWith("/resources/") ||
+    path.startsWith("/news/") ||
+    path.startsWith("/guides/")
+  ) {
     entity = {
-      "@type": "Article",
+      "@type": path.startsWith("/news/") ? "NewsArticle" : "Article",
+      ...(record?.date ? { datePublished: record.date } : {}),
+      ...(record?.source ? { citation: record.source } : {}),
       headline: title,
       image: origin + photo,
       description: summary,

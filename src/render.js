@@ -1,3 +1,4 @@
+import { postPath, extension, latest, homeLayout } from "./layout.js";
 import { carousel, editable, model } from "./visual.js";
 import {
   guides,
@@ -51,6 +52,8 @@ export const links = (products, posts) => [
   "/solutions",
   "/about",
   "/resources",
+  "/articles",
+  "/news",
   "/quote",
   "/privacy",
   ...builtin,
@@ -61,7 +64,7 @@ export const links = (products, posts) => [
   ...industries.map((x) => "/solutions/" + x[0]),
   ...Object.keys(groups).map((g) => "/products/" + g),
   ...products.map((p) => "/product/" + p.id),
-  ...posts.map((p) => "/resources/" + p.id),
+  ...posts.map(postPath),
 ];
 export function render(
   url,
@@ -228,7 +231,17 @@ export function render(
   const ops = (p, size = "") =>
     `<div class="ops"><button data-add="${p.id}" data-size="${e(size)}">＋ ${add}</button><button data-compare="${p.id}" data-size="${e(size)}">⇄ ${comparison}</button><button data-fav="${p.id}" aria-label="${w.saved}" aria-pressed="false">♡</button></div>`;
   const industryLinks = `<div class="sectors">${uses.map(([h, , , slug]) => a(sol + "/" + slug, txt("use:" + slug, h, "行业名称") + icon("up"))).join("")}</div>`;
-  const nav = `<header><div class="wrap bar">${a(home, `<span${mark("settings:main:logo", "品牌 Logo", s.logo, "image")}>${logo}</span>`)}<nav><details><summary>${txt("nav-label", label, "导航文字")}${icon("down")}</summary><div>${a(cat, all) + navGroups}</div></details><details><summary>${txt("nav-solutions", solutions, "导航文字")}${icon("down")}</summary><div>${uses.map(([x, , , slug]) => a(sol + "/" + slug, e(x))).join("")}</div></details><details><summary>${txt("nav-resources", resources, "导航文字")}${icon("down")}</summary><div>${a(res, t("Display Guides", "选型指南")) + a(pre + "/downloads", downloads) + a(pre + "/compare", comparison) + a(pre + "/list", cart) + a(pre + "/saved", w.saved) + a(pre + "/policies", w.legal) + a(pre + "/quote?intent=distributor", w.distributor)}</div></details>${a(pre + "/about", txt("nav-about", about, "导航文字"))}</nav><div class="tools"><button id="find" aria-label="${search}">${icon("search")}</button>${language}<a class="basket" href="${pre}/list" aria-label="${cart}"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65"><path d="M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 1 1 8 0v4"/></svg><b id="count">0</b></a>${button("nav-quote", request, q, icon("up"), "btn small")}<button id="menu" aria-label="Menu" aria-expanded="false">${icon("menu")}</button></div></div></header>
+  const news = posts.filter((x) => x.channel === "news").sort(latest);
+  const allPosts = posts;
+  posts = posts.filter((x) => x.channel !== "news").sort(latest);
+  const postLabel = L("Articles|文章中心|Artikel|Articles|Artículos"),
+    newsLabel = L(
+      "Industry news|行业新闻|Branchennachrichten|Actualités du secteur|Noticias del sector",
+    );
+  const seeAll = L("View all|查看全部|Alle ansehen|Voir tout|Ver todo");
+  const journals =
+    a(pre + "/articles", postLabel) + a(pre + "/news", newsLabel);
+  const nav = `<header><div class="wrap bar">${a(home, `<span${mark("settings:main:logo", "品牌 Logo", s.logo, "image")}>${logo}</span>`)}<nav><details><summary>${txt("nav-label", label, "导航文字")}${icon("down")}</summary><div>${a(cat, all) + navGroups}</div></details><details><summary>${txt("nav-solutions", solutions, "导航文字")}${icon("down")}</summary><div>${uses.map(([x, , , slug]) => a(sol + "/" + slug, e(x))).join("")}</div></details><details><summary>${txt("nav-resources", resources, "导航文字")}${icon("down")}</summary><div>${a(res, t("Display Guides", "选型指南")) + journals + a(pre + "/downloads", downloads) + a(pre + "/compare", comparison) + a(pre + "/list", cart) + a(pre + "/saved", w.saved) + a(pre + "/policies", w.legal) + a(pre + "/quote?intent=distributor", w.distributor)}</div></details>${a(pre + "/about", txt("nav-about", about, "导航文字"))}</nav><div class="tools"><button id="find" aria-label="${search}">${icon("search")}</button>${language}<a class="basket" href="${pre}/list" aria-label="${cart}"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65"><path d="M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 1 1 8 0v4"/></svg><b id="count">0</b></a>${button("nav-quote", request, q, icon("up"), "btn small")}<button id="menu" aria-label="Menu" aria-expanded="false">${icon("menu")}</button></div></div></header>
  <dialog id="lookup"><form action="${cat}">${icon("search")}<input name="q" type="search" placeholder="${search}" autofocus required><button aria-label="${search}">${arrow}</button><button type="button" id="close" aria-label="Close">${icon("close")}</button></form></dialog>`;
   const contact = [
     s.email &&
@@ -246,7 +259,7 @@ export function render(
     .filter(Boolean)
     .join("");
   const footer = (links3) =>
-    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${txt("footer", t("Commercial display solutions", "商用显示解决方案"), "页脚简介")}</p></div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(q, request + " ↗") + contact}</div></div>${links3}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
+    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${txt("footer", t("Commercial display solutions", "商用显示解决方案"), "页脚简介")}</p></div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + journals + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(q, request + " ↗") + contact}</div></div>${links3}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
   const kicker = (x) => `<div class="kicker">${e(x)}</div>`;
   const intro = (h, k = "Dinbye", m = "") =>
     `<div class="intro">${kicker(k)}<h1${m}>${e(h)}</h1></div>`;
@@ -284,8 +297,8 @@ export function render(
     arr
       .map((p) =>
         a(
-          res + "/" + p.id,
-          `<img${item("posts", p, "image", p.image, "文章封面")} src="${e(p.image)}" alt="${e(name(p))}"><div><h3${item("posts", p, "name", name(p), "文章标题")}>${e(name(p))}</h3><p${item("posts", p, "text", copy(p), "文章正文 · 首段作为摘要")}>${e(copy(p).split("\n")[0])}</p></div>${arrow}`,
+          pre + postPath(p),
+          `<img${item("posts", p, "image", p.image, "文章封面")} src="${e(p.image)}" alt="${e(name(p))}"><div>${p.date ? `<time datetime="${p.date}">${p.date}</time>` : ""}<h3${item("posts", p, "name", name(p), "文章标题")}>${e(name(p))}</h3><p${item("posts", p, "text", copy(p), "文章正文 · 首段作为摘要")}>${e(copy(p).split("\n")[0])}</p></div>${arrow}`,
           "article",
         ),
       )
@@ -293,6 +306,28 @@ export function render(
   const heading = (x, u, y, k) =>
     `<div class="row head"><h2>${k ? txt(k, x, "模块标题") : e(x)}</h2>${k ? button(k + "-link", y, u, arrow, "more") : a(u, e(y) + arrow, "more")}</div>`;
   const frame = (x) => `<div class="wrap section">${x}</div>`;
+  const widget = (row) =>
+    extension(row, {
+      e,
+      txt,
+      text,
+      image,
+      mark,
+      button,
+      pre,
+      arrow,
+      products,
+      posts,
+      news,
+      grid,
+      articles,
+      L,
+      edit: !!options.editFields,
+      code,
+      rich,
+      postLabel,
+      newsLabel,
+    });
   let body = "",
     title = "",
     desc = regionalCopy?.[1] || t(s.subtitle, s.cnSubtitle),
@@ -308,7 +343,7 @@ export function render(
     s,
     guard,
     ready,
-    articles: posts,
+    articles: allPosts,
     products,
     rich,
     frame,
@@ -340,6 +375,9 @@ export function render(
       : zh
         ? "Dinbye | 交互平板与商用显示解决方案"
         : s.seo;
+    const order = homeLayout(options),
+      liveBlocks = order.filter((x) => !x.hidden),
+      showHero = liveBlocks.some((x) => x.id === "hero");
     const deck = model(s, options, products),
       front = deck.slides.find((x) => !x.hidden);
     const hero = carousel({
@@ -350,7 +388,7 @@ export function render(
       mark,
       edit: !!options.editFields,
     });
-    if (front && options.modules.includes("hero")) {
+    if (front && showHero) {
       photo = front.image || photo;
       desc = front.words[code].desc || desc;
     }
@@ -366,8 +404,8 @@ export function render(
      ),
    )
    .join("")}</div></section>
- <section class="wrap homeSection">${heading(t("Featured Products", "精选产品"), cat, all, "featured")}${grid(products.slice(0, 3))}</section>
- <section class="wrap section">${heading(t("Display Guides", "选型指南"), res, resources, "articles")}${articles(posts.slice(0, 2))}</section>`;
+ <section class="wrap homeSection">${heading(t("Featured Products", "精选产品"), cat, all, "featured")}${grid(products.slice(0, order.find((x) => x.id === "featured")?.count || 3))}</section>
+ <section class="wrap section">${heading(postLabel, pre + "/articles", seeAll, "articles")}${articles(posts.slice(0, order.find((x) => x.id === "articles")?.count || 2))}</section>`;
     const sections = Object.fromEntries(
       body
         .split("</section>")
@@ -387,12 +425,20 @@ export function render(
       ? options.bannerCn || options.banner || ""
       : options[code + "Banner"] || options.banner || "";
     sections.banner = `<section data-block="banner" class="wrap homeSection banner"${mark("options:main:" + (zh ? "bannerCn" : code === "en" ? "banner" : code + "Banner"), "自定义图文", banner, "rich")}>${rich(banner)}</section>`;
-    body = options.modules.map((k) => sections[k]).join("");
-    if (!options.modules.includes("hero") || !hero)
-      body = frame(intro(title)) + body;
+    sections.news =
+      news.length || options.editFields || opt.preview
+        ? `<section data-block="news" class="wrap section">${heading(newsLabel, pre + "/news", seeAll, "news")}${news.length ? articles(news.slice(0, order.find((x) => x.id === "news")?.count || 3)) : '<p class="x-empty">发布行业新闻后会自动展示。空栏目对访客隐藏。</p>'}</section>`
+        : "";
+    for (const row of order)
+      if (row.id.startsWith("b-") && (!row.hidden || opt.preview))
+        sections[row.id] = widget(row);
+    if (!posts.length && !options.editFields && !opt.preview)
+      sections.articles = "";
+    body = liveBlocks.map(({ id }) => sections[id]).join("");
+    if (!showHero || !hero) body = frame(intro(title)) + body;
     if (opt.preview)
       body += Object.keys(sections)
-        .filter((k) => !options.modules.includes(k))
+        .filter((k) => !liveBlocks.some((x) => x.id === k))
         .map((k) => sections[k].replace("<section ", "<section hidden "))
         .join("");
   } else if (path === "/compare" || path === "/list") {
@@ -548,6 +594,25 @@ export function render(
     body = frame(
       `<div class="split use">${scene(0, "about")}<div>${intro(title, "Dinbye", mark("text:" + code + ":about", "关于页面标题", title))}<div${mark(zh ? "settings:main:cnAbout" : code === "en" ? "settings:main:about" : "options:main:" + code + "About", "品牌介绍", desc, "paragraph")}>${paragraphs(desc)}</div><div class="directory">${extra3.company}</div>${["company", "address", "oem", "certs", "warranty"].map((k) => (options[k] ? `<div${mark("options:main:" + k, "公司资料", options[k], "rich")}>${rich(options[k])}</div>` : "")).join("")}${button("about-link", request, q, arrow)}</div></div>`,
     );
+  } else if (path === "/news" || path === "/articles") {
+    const press = path === "/news",
+      rows = press ? news : posts;
+    title = press ? newsLabel : postLabel;
+    desc = press
+      ? L(
+          "News and developments in commercial display technology.|商用显示技术与行业动态。|Aktuelles zur Displaytechnologie.|Actualités des technologies d’affichage.|Actualidad de la tecnología de pantallas.",
+        )
+      : L(
+          "Practical articles on choosing and installing displays.|商用显示产品选型与安装文章。|Artikel zur Auswahl und Montage von Displays.|Conseils de sélection et installation des écrans.|Artículos de selección e instalación de pantallas.",
+        );
+    items = rows.map((x) => [name(x), pre + postPath(x)]);
+    body = frame(
+      pageHeading("head-" + path.slice(1), title) +
+        `<div class="tabs">${a(pre + "/articles", postLabel, press ? "" : "sel")}${a(pre + "/news", newsLabel, press ? "sel" : "")}${a(res, t("Display Guides", "选型指南"))}</div>` +
+        (rows.length
+          ? articles(rows)
+          : `<p class="x-empty">${L("No posts yet.|暂无内容|Noch keine Beiträge.|Pas encore de publications.|Aún no hay publicaciones.")}</p>`),
+    );
   } else if (path === "/resources") {
     title = resources;
     items = [
@@ -560,15 +625,18 @@ export function render(
         articles(posts) +
         `<div class="use">${btn(cat, t("Find printable product sheets", "查看可打印产品规格"))}</div>`,
     );
-  } else if (posts.some((p) => path === "/resources/" + p.id)) {
-    const p = posts.find((x) => x.id === id);
+  } else if (allPosts.some((p) => path === postPath(p))) {
+    const p = allPosts.find((x) => path === postPath(x)),
+      isNews = p.channel === "news",
+      back = isNews ? newsLabel : postLabel,
+      backlink = pre + (isNews ? "/news" : "/articles");
     record = p;
-    trail = [[resources, res]];
+    trail = [[back, backlink]];
     title = name(p);
     desc = copy(p);
     photo = p.image;
     body = frame(
-      `<article>${a(res, "← " + resources)}${intro(title, "Dinbye", item("posts", p, "name", title, "文章标题"))}<div class="pic"><img${item("posts", p, "image", photo, "文章封面")} src="${e(photo)}" alt="${e(title)}"></div><div${item("posts", p, "text", desc, "文章正文")}>${rich(desc)}</div>${guide.links(id === "shopfront" ? "window" : ["plan-a-room", "meeting-room-rfq", "delivery-access"].includes(id) ? "panels" : "")}${btn(q, request)}<div class="directory">${products
+      `<article>${a(backlink, "← " + back)}${intro(title, "Dinbye", item("posts", p, "name", title, "文章标题"))}<div class="byline">${p.date ? `<time datetime="${p.date}">${p.date}</time>` : ""}${p.source ? `<a rel="noopener noreferrer" target="_blank" href="${e(p.source)}">${L("Source|信息来源|Quelle|Source|Fuente")} ↗</a>` : ""}</div><div class="pic"><img${item("posts", p, "image", photo, "文章封面")} src="${e(photo)}" alt="${e(title)}"></div><div${item("posts", p, "text", desc, "文章正文")}>${rich(desc)}</div>${guide.links(id === "shopfront" ? "window" : ["plan-a-room", "meeting-room-rfq", "delivery-access"].includes(id) ? "panels" : "")}${btn(q, request)}<div class="directory">${products
         .filter((x) =>
           [x.id, x.name.split(" ")[0]].some(
             (term) =>
@@ -598,11 +666,22 @@ export function render(
     status = 404;
     body = frame(intro(title, "404") + btn(home, t("Home", "返回首页")));
   }
+  const addons = options.visual?.layouts?.[path];
+  if (path !== "/" && status === 200 && addons)
+    body = addons
+      .filter((x) => !x.hidden)
+      .map((row) =>
+        row.type === "main"
+          ? `<div data-block="main">${body}</div>`
+          : widget(row),
+      )
+      .join("");
   const canonical = origin + actual(pre + path, options);
   const translations = variantsFor(path, options, record);
   const indexable =
     status === 200 &&
     !options.preview &&
+    (path !== "/news" || news.length > 0) &&
     translations.some((x) => x.code === code) &&
     !param("q") &&
     !(param("size") && (path === "/products" || path.startsWith("/products/")));
@@ -660,7 +739,7 @@ export function render(
     });
   const result = {
     status,
-    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}<meta property="og:type" content="${path.startsWith("/guides/") || path.startsWith("/resources/") ? "article" : "website"}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css">${style}<script src="/site.js" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${nav}<main>${body}</main>${footer(extra3.footer)}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
+    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}<meta property="og:type" content="${path.startsWith("/news/") || path.startsWith("/guides/") || path.startsWith("/resources/") ? "article" : "website"}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css">${style}<link rel="stylesheet" href="/modules.css"><script src="/site.js" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${nav}<main>${body}</main>${footer(extra3.footer)}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
   };
   if (Object.keys(options.seoPages).length)
     result.html = result.html.replace(

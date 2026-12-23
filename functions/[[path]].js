@@ -140,7 +140,30 @@ function clean(kind, x) {
       v.sizes.replaceAll(" ", "") !== "65,75,85,86,98,110"
     )
       fail(400, "E 系列尺寸与安装表绑定，请在源码中同步修改");
-  } else if (kind !== "posts") fail();
+  } else if (kind === "posts") {
+    v.channel = x.channel === "news" ? "news" : "article";
+    v.pinned = x.pinned === true;
+    v.date = str(x.date, 10);
+    if (
+      v.date &&
+      (!/^\d{4}-\d\d-\d\d$/.test(v.date) ||
+        !Number.isFinite(Date.parse(v.date)) ||
+        new Date(v.date).toISOString().slice(0, 10) !== v.date)
+    )
+      fail(400, "请检查发布日期");
+    v.source = str(x.source, 500);
+    if (v.source) {
+      let url;
+      try {
+        url = new URL(v.source);
+      } catch {
+        fail(400, "请填写完整的 HTTPS 来源链接");
+      }
+      if (url.protocol !== "https:" || url.username || url.password)
+        fail(400, "请使用 HTTPS 来源链接");
+      v.source = url.href;
+    }
+  } else fail();
   return v;
 }
 function merge(rows) {
@@ -181,7 +204,7 @@ async function setup(db) {
   }
 }
 const day = () => new Date().toISOString().slice(0, 10);
-const adminPage = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>百壹独立站 · Dinbye</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/manage.css"><link rel="stylesheet" href="/v2.css"><script defer src="/crm.js"></script><script defer src="/pro.js"></script><link rel="stylesheet" href="/v3.css"><script defer src="/studio.js"></script><script defer src="/manage.js"></script></head><body><main id="panel">${brand} 正在载入…</main><dialog id="editor"></dialog><div id="notice" role="status" hidden></div></body></html>`;
+const adminPage = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>百壹独立站 · Dinbye</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/manage.css"><link rel="stylesheet" href="/v2.css"><script defer src="/crm.js"></script><script defer src="/pro.js"></script><link rel="stylesheet" href="/v3.css"><script defer src="/studio.js"></script><link rel="stylesheet" href="/modules.css"><script defer src="/optimize.js"></script><script defer src="/manage.js"></script></head><body><main id="panel">${brand} 正在载入…</main><dialog id="editor"></dialog><div id="notice" role="status" hidden></div></body></html>`;
 function encodeAsset(buf) {
   const bytes = new Uint8Array(buf);
   if (bytes.toBase64) return bytes.toBase64();
@@ -881,6 +904,7 @@ async function handle({ request: r, env, waitUntil }) {
     ]);
     return json({
       ...d,
+      settingsVersion: await digest(JSON.stringify(d.options)),
       groups,
       role,
       actor,
@@ -993,6 +1017,11 @@ async function handle({ request: r, env, waitUntil }) {
     if (kind === "options") {
       const existing = (await data()).options;
       for (const val of values) {
+        if (
+          x.settingsVersion &&
+          x.settingsVersion !== (await digest(JSON.stringify(existing)))
+        )
+          fail(409, "其他窗口已更新网站设置，请复制文案后刷新再编辑");
         if (existing.visual) val.visual = existing.visual;
         else delete val.visual;
       }
@@ -1025,6 +1054,16 @@ async function handle({ request: r, env, waitUntil }) {
           val[lang + "Privacy"] = existing[lang + "Privacy"] || "";
       }
     }
+    if (kind === "options")
+      for (const v of values) {
+        const blocks = v.visual?.layouts?.["/"] || [];
+        if (
+          v.modules.some(
+            (id) => id.startsWith("b-") && !blocks.some((b) => b.id === id),
+          )
+        )
+          fail(409, "布局已更改，请刷新后保存");
+      }
     if (kind === "options" && JSON.stringify(values).length > 450000)
       fail(400, "网站设置过大");
     if (x.insert) {

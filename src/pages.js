@@ -1,3 +1,4 @@
+import { postPath } from "./layout.js";
 import { policyKeys, brandKeys } from "./operations.js";
 const phrases =
   `purposes|We use inquiry data to respond to a request, assess the requested product configuration and follow up. We use security records to protect access and prevent misuse. With permission, site analytics may associate the referring domain, campaign, approximate country and first page with the request. Email updates require a separate confirmation. You may withdraw optional choices or unsubscribe at any time.|我们使用询盘资料回复需求、核对产品配置并跟进。安全记录用于保护账户和防止滥用。允许分析后，来源域名、活动标记、大致国家或地区和首个访问页面可能与询盘关联。产品邮件需要另行确认，您可随时撤回可选授权或退订。|Wir verwenden Anfragen zur Beratung und Nachverfolgung, Sicherheitsdaten zum Schutz vor Missbrauch. Mit Ihrer Erlaubnis verbinden wir Quelle, Kampagne, Land und Einstiegsseite mit Ihrer Anfrage. Produkt-E-Mails erfordern eine separate Bestätigung. Sie können Ihre Auswahl ändern oder sich abmelden.|Les demandes servent au conseil et au suivi, les journaux à la sécurité. Avec votre accord, la source, la campagne, le pays et la première page peuvent être associés à la demande. Les e-mails produits exigent une confirmation distincte. Vous pouvez retirer votre accord ou vous désabonner.|Usamos las consultas para asesorar y hacer seguimiento, y los registros para prevenir abusos. Con su permiso podemos vincular el origen, campaña, país y página de entrada con su consulta. Las novedades requieren confirmación aparte. Puede retirar el permiso o cancelar su suscripción.
@@ -147,7 +148,7 @@ export function pages3({
     title = path === "/policies" ? w.legal : w.directory;
     body = card(
       title,
-      `<div class="directory">${policy}${privacy}${company}${["quote", "sample", "meeting", "distributor", "support"].map((k) => link("/quote?intent=" + k, w[k])).join("")}${path === "/site-map" ? products.map((p) => link("/product/" + p.id, langName(p))).join("") + articles.map((a) => link("/resources/" + a.id, langName(a))).join("") : ""}</div>`,
+      `<div class="directory">${policy}${privacy}${company}${["quote", "sample", "meeting", "distributor", "support"].map((k) => link("/quote?intent=" + k, w[k])).join("")}${path === "/site-map" ? products.map((p) => link("/product/" + p.id, langName(p))).join("") + articles.map((a) => link(postPath(a), langName(a))).join("") : ""}</div>`,
     );
   } else if (path === "/saved") {
     title = w.saved;

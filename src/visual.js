@@ -1,4 +1,5 @@
-// Dinbye 4.0 · Single source of truth for both HTML and the editor.
+import { normalizeLayouts, homeLayout } from "./layout.js";
+// Dinbye 5.0 · Single source of truth for both HTML and the editor.
 import {
   langs,
   prefix,
@@ -99,6 +100,7 @@ export function cleanVisual(raw, str, picture, fail) {
   };
   return {
     slides,
+    layouts: normalizeLayouts(raw.layouts, fail),
     seconds: [0, 3, 5, 7, 10].includes(raw.seconds) ? raw.seconds : 0,
     text: map(raw.text, (x) => str(x, 4000)),
     images: map(raw.images, image),
@@ -185,6 +187,8 @@ export function model(s, o, products) {
         urls: {},
         seconds: 0,
       };
+  base.layouts ||= {};
+  base.layouts["/"] = homeLayout(o);
   const lead = base.slides.find((x) => x.id === "lead");
   if (lead) {
     lead.image = s.hero;

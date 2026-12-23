@@ -1,4 +1,4 @@
-// Isolated DB. DINBYE_V31_DIR can point to an unpacked 3.1.0 build to exercise a real in-place upgrade.
+// Isolated DB. DINBYE_PREVIOUS_DIR can point to an unpacked previous build to exercise a real in-place upgrade.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -64,7 +64,11 @@ const json = async (...args) => (await call(...args)).json(),
   home = async () => (await call("/")).text(),
   save = (kind, item) => call("/api/save", { kind, items: [item] });
 try {
-  const previous = await start(process.env.DINBYE_V31_DIR || process.cwd());
+  const previous = await start(
+    process.env.DINBYE_PREVIOUS_DIR ||
+      process.env.DINBYE_V31_DIR ||
+      process.cwd(),
+  );
   await call("/api/login", { password: previous });
   const old = await state();
   const bytes = readFileSync("public/img/pic17.webp");
@@ -202,7 +206,9 @@ try {
   await keep();
   console.log(
     "OK · " +
-      (process.env.DINBYE_V31_DIR ? "V3.1 → V4.0" : "V4.0") +
+      (process.env.DINBYE_PREVIOUS_DIR || process.env.DINBYE_V31_DIR
+        ? "previous → V5.0"
+        : "V5.0") +
       " content, uploads, inquiry, attachment, URL rules, roles, drafts, publish, conflict, legacy settings, slides and recovery",
   );
 } finally {

@@ -158,18 +158,22 @@ export function config(x, str, picture, fail) {
   const v = {};
   v.accent = /^#[a-fA-F0-9]{6}$/.test(x.accent) ? x.accent : "#ff5319";
   v.columns = [2, 3, 4].includes(+x.columns) ? +x.columns : 3;
+  v.newsConfigured = x.newsConfigured === true;
   v.modules = [
     ...new Set(
-      (x.modules || []).filter((m) =>
-        [
-          "hero",
-          "categories",
-          "featured",
-          "articles",
-          "cta",
-          "industries",
-          "banner",
-        ].includes(m),
+      (x.modules || []).filter(
+        (m) =>
+          /^b-[a-z0-9-]{1,50}$/.test(m) ||
+          [
+            "hero",
+            "categories",
+            "featured",
+            "articles",
+            "news",
+            "cta",
+            "industries",
+            "banner",
+          ].includes(m),
       ),
     ),
   ];
@@ -212,6 +216,14 @@ export function config(x, str, picture, fail) {
       used.add(entry);
     }
     v.seoPages[key] = {
+      focus: str(val.focus, 100),
+      related: [
+        ...new Set(
+          (Array.isArray(val.related) ? val.related : [])
+            .map((k) => str(k, 100))
+            .filter(Boolean),
+        ),
+      ].slice(0, 12),
       title: str(val.title),
       desc: str(val.desc, 350),
       slug,

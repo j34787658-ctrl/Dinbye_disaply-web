@@ -74,7 +74,8 @@ const xml = await (await local("/sitemap.xml")).text();
 const locations = new Set(
   [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]),
 );
-assert.equal(locations.size, (paths.length - 4) * 5);
+assert(!locations.has(base + "/news")); // Empty news archives are not indexed.
+assert.equal(locations.size, (paths.length - 5) * 5);
 assert.equal(
   (xml.match(/<image:loc>/g) || []).length,
   (products.length + posts.length) * 5,

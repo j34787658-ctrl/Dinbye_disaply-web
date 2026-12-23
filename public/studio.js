@@ -418,7 +418,7 @@ async function studio3(el, o) {
         "SEO 检查",
         table(
           "已发布内容|改进建议",
-          [...db.products, ...db.posts]
+          [...db.products, ...db.posts, ...db.news]
             .filter((x) => x.active)
             .map((x) => [
               e(x.name),

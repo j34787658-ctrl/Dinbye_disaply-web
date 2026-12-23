@@ -1,12 +1,12 @@
 {
   "name": "dinbye",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "description": "",
   "scripts": {
     "build": "esbuild src/excel.js --bundle --minify --outfile=public/excel.js && esbuild src/pdf.js --bundle --minify --outfile=public/pdf.js && node tests/check.js",
     "dev": "wrangler pages dev public --d1 DB --port 8788 --compatibility-date=2026-05-01",
     "test": "node tests/check.js",
-    "test:all": "node tests/check.js && node tests/flow.mjs && node tests/upgrade.mjs && node tests/privacy.mjs && node tests/visual.mjs"
+    "test:all": "node tests/check.js && node tests/flow.mjs && node tests/upgrade.mjs && node tests/privacy.mjs && node tests/visual.mjs && node tests/modules.mjs"
   },
   "keywords": [],
   "author": "",
