@@ -1,3 +1,9 @@
+import {
+  pagePath,
+  sitePages,
+  defaultMenu,
+  prunePages,
+} from "../src/navigation.js";
 import { designShell } from "../src/visual.js";
 import { designAPI } from "../src/designer.js";
 import { publicOrigin, robotRules, sitemap } from "../src/search.js";
@@ -204,7 +210,7 @@ async function setup(db) {
   }
 }
 const day = () => new Date().toISOString().slice(0, 10);
-const adminPage = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>百壹独立站 · Dinbye</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/manage.css"><link rel="stylesheet" href="/v2.css"><script defer src="/crm.js"></script><script defer src="/pro.js"></script><link rel="stylesheet" href="/v3.css"><script defer src="/studio.js"></script><link rel="stylesheet" href="/modules.css"><script defer src="/optimize.js"></script><script defer src="/manage.js"></script></head><body><main id="panel">${brand} 正在载入…</main><dialog id="editor"></dialog><div id="notice" role="status" hidden></div></body></html>`;
+const adminPage = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>百壹独立站 · Dinbye</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/manage.css"><link rel="stylesheet" href="/v2.css"><script defer src="/crm.js"></script><script defer src="/pro.js"></script><link rel="stylesheet" href="/v3.css"><script defer src="/studio.js"></script><link rel="stylesheet" href="/modules.css"><script defer src="/structure.js"></script><script defer src="/optimize.js"></script><script defer src="/manage.js"></script></head><body><main id="panel">${brand} 正在载入…</main><dialog id="editor"></dialog><div id="notice" role="status" hidden></div></body></html>`;
 function encodeAsset(buf) {
   const bytes = new Uint8Array(buf);
   if (bytes.toBase64) return bytes.toBase64();
@@ -382,7 +388,11 @@ async function handle({ request: r, env, waitUntil }) {
       return out(
         sitemap(
           origin,
-          [...links(prod, blog), ...publishedPaths(v)],
+          [
+            ...links(prod, blog),
+            ...publishedPaths(v),
+            ...sitePages(options).map(pagePath),
+          ],
           options,
           prod,
           blog,
@@ -910,7 +920,20 @@ async function handle({ request: r, env, waitUntil }) {
       actor,
       owners: ["管理员", ...ownerNames(env)],
       turnstile: !!env.TURNSTILE_SECRET,
-      links: [...links(d.products, d.posts), ...publishedPaths(d.options.v3)],
+      links: [
+        ...links(d.products, d.posts),
+        ...publishedPaths(d.options.v3),
+        ...sitePages(d.options, true).map(pagePath),
+      ],
+      menuDefaults: defaultMenu(d.options),
+      menuPaths: [
+        ...links(
+          d.products.filter((x) => x.active),
+          d.posts.filter((x) => x.active),
+        ),
+        ...publishedPaths(d.options.v3),
+        ...sitePages(d.options).map(pagePath),
+      ],
       leads:
         role === "editor"
           ? []
@@ -1022,8 +1045,13 @@ async function handle({ request: r, env, waitUntil }) {
           x.settingsVersion !== (await digest(JSON.stringify(existing)))
         )
           fail(409, "其他窗口已更新网站设置，请复制文案后刷新再编辑");
-        if (existing.visual) val.visual = existing.visual;
+        if (existing.visual) val.visual = structuredClone(existing.visual);
         else delete val.visual;
+        if (!x.settingsVersion) {
+          val.standalone = existing.standalone || [];
+          val.topMenu = existing.topMenu ?? null;
+        }
+        prunePages(existing, val);
       }
     }
     if (kind === "options" && role === "admin") {

@@ -117,7 +117,27 @@ try {
   vis.text["en:block:b-demo:title"] = "Custom layout";
   vis.images["block:b-demo:img0"] = "/img/pic11.webp";
   vis.urls["en:block:b-demo:action"] = "/about";
+  const profile = "https://www.linkedin.com/company/example/";
+  for (const url of [
+    "javascript:alert(1)",
+    "http://example.com",
+    "https://user:pass@example.com/",
+    "/about",
+  ]) {
+    vis.social = { links: [{ label: "LinkedIn", url }] };
+    await run("preview", 400);
+  }
+  vis.social = {
+    position: "brand",
+    links: [
+      { label: "LinkedIn", url: profile },
+      { label: "Test <tag>", url: "https://example.org/about" },
+    ],
+  };
   const preview = await (await run("preview")).json();
+  assert.ok(preview.html.includes(profile));
+  assert.match(preview.html, /Test &lt;tag&gt;/);
+  assert.doesNotMatch(await html("/about"), /linkedin.com/);
   assert.match(preview.html, /Custom layout/);
   await run("draft");
   assert.doesNotMatch(await html("/"), /Custom layout/);
@@ -129,6 +149,21 @@ try {
       /data-block="b-demo"[^]*?Custom layout[^]*?src="\/img\/pic11.webp"/,
     );
     assert.doesNotMatch(home, /data-block="b-hide"/);
+    for (const path of [
+      "/",
+      "/about",
+      "/zh/news",
+      "/fr/products",
+      "/privacy",
+    ]) {
+      const page = await html(path);
+      assert.ok(
+        page.includes(
+          'target="_blank" rel="noopener noreferrer" href="' + profile + '"',
+        ),
+      );
+      assert.doesNotMatch(page, /insertArea|manageNetworks/);
+    }
     assert.match(await html("/about"), /Press A/);
     const options = (await state()).options;
     assert.equal(options.seoPages[route].focus, "admin-only");
@@ -147,7 +182,7 @@ try {
   await call("/api/restore", { ...archive, confirm: "RESTORE" });
   await check();
   console.log(
-    "OK · V5 layouts, news, drafts, publication, keywords, conflicts, sitemap and backup restoration",
+    "OK · V5.1 social links, layouts, news, drafts, publication, keywords, conflicts, sitemap and backup restoration",
   );
 } finally {
   if (proc.exitCode === null) {

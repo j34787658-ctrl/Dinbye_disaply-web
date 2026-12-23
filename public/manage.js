@@ -453,7 +453,7 @@ function show() {
   } catch {}
   clearInterval(roomTimer);
   if (!accessible(tab)) tab = "home";
-  panel.innerHTML = `<aside>${logo}<small>百壹独立站 5.0 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
+  panel.innerHTML = `<aside>${logo}<small>百壹独立站 5.2 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
     pages,
   )
     .map(([k, v], i) =>
@@ -470,6 +470,10 @@ function show() {
   $$("[data-go]").forEach(
     (el) =>
       (el.onclick = guard(async () => {
+        if (el.dataset.go === "social") {
+          location.href = "/admin/edit?panel=social";
+          return;
+        }
         if (el.dataset.go === "layout") {
           location.href = "/admin/edit?panel=layout";
           return;

@@ -461,6 +461,13 @@ const previewCSS = `
  .copy [data-v]:empty{display:block;min-height:20px}
  [data-v][contenteditable]:focus{outline:2px solid #1764e8!important;background:#1764e80c}
  .control .pauseHero{display:none}
+ .insertArea{display:flex;align-items:center;justify-content:center;gap:9px;position:relative;margin:8px auto;width:96%;z-index:2;flex-wrap:wrap}
+ .insertArea:before,.insertArea:after{content:"";flex:1;border-top:1px dashed #95b7eb}
+ .insertArea button,.manageNetworks{font:600 13px/1.5 "Microsoft YaHei",sans-serif;display:inline-flex;align-items:center;justify-content:center;color:#2058bd;background:#f4f8ff;border:1px solid #a8c1ef;border-radius:9px;padding:7px 13px;cursor:pointer;min-height:34px}
+ .manageNetworks{width:fit-content;margin-top:6px}
+ .insertArea button:hover,.manageNetworks:hover{background:#215ccf;color:white}
+ .insertArea .dropSection{color:#99452c;background:white;border-color:#dfc5bc}
+ .insertArea .dropSection:hover{background:#a13e25;color:white}
 `;
 function bindCanvas() {
   const d = doc(),
@@ -469,6 +476,7 @@ function bindCanvas() {
     const style = d.createElement("style");
     style.textContent = previewCSS;
     d.head.append(style);
+    installTools(d);
     for (const el of d.querySelectorAll("[data-v]")) {
       const k = el.dataset.v,
         meta = fields[k];
@@ -504,6 +512,10 @@ function bindCanvas() {
         link = target.closest("a");
       if (link || target.closest("button,input,select,form"))
         ev.preventDefault();
+      if (isEdit && target.closest("footer .socialLinks")) {
+        socialDialog();
+        return;
+      }
       if (target.closest(".prev,.next")) {
         spin(target.closest(".next") ? 1 : -1);
         return;
@@ -585,6 +597,10 @@ async function refresh(top = false, panel) {
       if (current) gotoSlide(current, false);
       highlight(selected);
       frame().contentWindow.scrollTo(0, scroll);
+      if (focusFooter) {
+        doc().querySelector("footer")?.scrollIntoView({ block: "end" });
+        focusFooter = false;
+      }
       if (panel === "layout" && layoutFocus) locateBlock(layoutFocus);
       wait.hidden = true;
       $(".work").inert = busy;
@@ -710,7 +726,7 @@ function normalPanel() {
   const hrefKey = selected.replace(/^text:/, "urls:");
   return `<button id="allFields">${icon("back")}所有可编辑项</button><h2>${esc(x.label)}</h2>
  <p>${image ? "图片对所有语言生效。" : native ? "将同步到原后台对应字段。" : "当前编辑语言为" + langs[lang] + "。"}</p>
- ${image ? mediaBox(selected, x.label, selected.startsWith("images:") || selected === "settings:main:logo") : field(selected, "文字内容", rich ? 14 : 3, rich ? (jump ? 16000 : 4000) : selected.startsWith("text:") ? 4000 : 150)}
+ ${image ? mediaBox(selected, x.label, selected.startsWith("images:") || selected === "settings:main:logo") : field(selected, "文字内容", rich ? 14 : 3, rich ? (selected.startsWith("standalone:") ? 12000 : jump ? 16000 : 4000) : selected.startsWith("text:") ? 4000 : 150)}
  ${button ? `<label>跳转链接<input data-field="${esc(hrefKey)}" value="${esc(design.visual.urls[hrefKey.slice(5)] || x.url)}" list="targets" maxlength="900"></label><p>支持站内路径及 HTTPS 网址。</p>` : ""}
  ${x.kind === "rich" ? "<p>支持 ## 小标题、**加粗**、- 列表和 [链接文字](https://example.com)。预览时应用排版。</p>" : ""}
  ${jump ? `<button id="detail" data-path="${esc(jump)}" class="border">编辑详情页 ${icon("out")}</button>` : ""}
@@ -1028,6 +1044,8 @@ document.addEventListener("keydown", keys);
       : undefined,
   );
   if (state.saved) offerResume();
+  else if (new URLSearchParams(location.search).get("panel") === "social")
+    socialDialog();
 })().catch(
   (err) =>
     ($("#app").innerHTML =
@@ -1124,12 +1142,13 @@ function layoutPanel(el) {
  ${b === selectedRow ? manage(b) : ""}</div>`,
    )
    .join("")}</div>
- <p>动态列表自动读取已发布内容。移除列表不会删除产品、文章或新闻。改完请预览，再发布。</p>`;
+ <button class="border" id="footerLinks">编辑页脚社交链接 ↗</button><p>动态列表自动读取已发布内容。移除列表不会删除产品、文章或新闻。改完请预览，再发布。</p>`;
   const limit = () => {
     if (rows.length < 48) return false;
     notify("每页最多 48 个模块");
     return true;
   };
+  $("#footerLinks").onclick = socialDialog;
   $("#plusBlock").onclick = () => {
     if (limit()) return;
     modal.innerHTML = `<div class="row spread"><h2>添加模块</h2><button id="closePicker">关闭</button></div><p>选择版式，添加后可直接改图文。请逐一检查五种语言的内容。</p><label>插入位置<select id="slot">${rows.map((b, i) => `<option value="${i}">在 ${i + 1} · ${blockLabels[b.type]} 前</option>`).join("")}<option selected value="${rows.length}">页面末尾</option></select></label><div id="pickBlocks">${library.map((k) => `<button data-new="${k}"><span class="mini mini-${k}"><i></i><i></i><i></i></span>${blockLabels[k]}</button>`).join("")}</div>`;
@@ -1227,4 +1246,141 @@ function layoutPanel(el) {
   );
   if (selectedRow)
     el.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
+}
+
+// These buttons exist only in the editing iframe. In preview and live HTML
+// the visitor sees just the published sections and ordinary outgoing links.
+let focusFooter = false;
+function installTools(d) {
+  const make = (text, cls, action) => {
+    const b = d.createElement("button");
+    b.type = "button";
+    b.textContent = text;
+    b.className = cls;
+    b.addEventListener("click", action);
+    return b;
+  };
+  const rows = design.visual.layouts[page] || [{ type: "main", id: "main" }];
+  for (const node of d.querySelectorAll("main > [data-block]")) {
+    const id = node.dataset.block,
+      idx = rows.findIndex((b) => b.id === id);
+    if (idx < 0 || node.hidden) continue;
+    const wrap = d.createElement("div");
+    wrap.className = "insertArea";
+    wrap.dataset.after = id;
+    wrap.append(
+      make("＋ 在下方添加模块", "addSection", () => {
+        $("#layout").click();
+        $("#plusBlock").click();
+        if (modal.open && $("#slot")) $("#slot").value = String(idx + 1);
+      }),
+    );
+    if (id.startsWith("b-"))
+      wrap.append(
+        make("移除此模块", "dropSection", () => {
+          $("#layout").click();
+          $('[data-row="' + idx + '"] [data-task="delete"]')?.click();
+        }),
+      );
+    node.after(wrap);
+  }
+  const edit = make("＋ 编辑页脚社交链接", "manageNetworks", socialDialog);
+  const liveLinks = d.querySelector("footer .socialLinks");
+  if (liveLinks) liveLinks.after(edit);
+  else d.querySelector("footer .foot > div")?.append(edit);
+}
+function socialDialog() {
+  const current = design.visual.social || { position: "brand", links: [] };
+  const presets = [
+    "LinkedIn",
+    "Facebook",
+    "YouTube",
+    "Instagram",
+    "X",
+    "TikTok",
+    "Pinterest",
+    "WhatsApp",
+  ];
+  const rows = current.links.length
+    ? structuredClone(current.links)
+    : presets.slice(0, 2).map((label) => ({ label, url: "" }));
+  modal.innerHTML = `<div id="socialBox"><div class="row spread"><h2>页脚社交链接</h2><button id="cancelSocial">关闭</button></div><p>所有页面和语言共用。粘贴完整的 HTTPS 主页地址。网址留空的平台不展示。</p>
+ <label>显示位置<select id="socialPos">${options({ brand: "Dinbye 标志与简介下方", bottom: "页脚最下方 · 版权行上方" }, current.position)}</select></label>
+ <datalist id="platforms">${presets.map((p) => `<option value="${p}"></option>`).join("")}</datalist>
+ <div id="socialRows"></div><button id="newSocial" class="border">＋ 添加平台</button>
+ <p id="socialError" role="alert" hidden></p>
+ <div class="row spread socialEnd"><small>应用后，请在右上角点「发布修改」。</small><button class="primary" id="applySocial">应用到页面</button></div></div>`;
+  const area = $("#socialRows"),
+    error = $("#socialError");
+  function show() {
+    area.innerHTML = rows
+      .map(
+        (o, i) => `<div class="socialRow">
+ <label>平台名称<input type="text" list="platforms" maxlength="40" data-network value="${esc(o.label)}" placeholder="自定义名称"></label>
+ <label>主页网址<input type="url" maxlength="900" data-url value="${esc(o.url)}" placeholder="${o.label === "Facebook" ? "https://www.facebook.com/…" : o.label === "LinkedIn" ? "https://www.linkedin.com/company/…" : "https://…"}"></label>
+ <div><button data-lift aria-label="上移" title="上移" ${i ? "" : "disabled"}>↑</button><button data-remove aria-label="删除" title="删除">${icon("bin")}</button></div></div>`,
+      )
+      .join("");
+    all(".socialRow").forEach((r, i) => {
+      const name = r.querySelector("[data-network]"),
+        url = r.querySelector("[data-url]");
+      name.oninput = () => (rows[i].label = name.value);
+      url.oninput = () => (rows[i].url = url.value);
+      r.querySelector("[data-remove]").onclick = () => {
+        rows.splice(i, 1);
+        show();
+      };
+      r.querySelector("[data-lift]").onclick = () => {
+        rows.splice(i - 1, 0, rows.splice(i, 1)[0]);
+        show();
+      };
+    });
+    $("#newSocial").disabled = rows.length >= 12;
+    error.hidden = true;
+  }
+  $("#newSocial").onclick = () => {
+    rows.push({ label: "", url: "" });
+    show();
+    all("[data-network]").at(-1).focus();
+  };
+  $("#cancelSocial").onclick = () => modal.close();
+  $("#applySocial").onclick = () => {
+    const links = [];
+    for (const [i, item] of rows.entries()) {
+      const label = item.label.trim(),
+        url = item.url.trim();
+      if (!url) continue;
+      const invalid = (msg, field = "[data-url]") => {
+        error.hidden = false;
+        error.textContent = msg;
+        all(field)[i].focus();
+      };
+      if (!label) return invalid("请填写平台名称", "[data-network]");
+      let parsed;
+      try {
+        parsed = new URL(url);
+      } catch {}
+      if (
+        !parsed ||
+        !/^https:\/\/[^/]/i.test(url) ||
+        parsed.username ||
+        parsed.password ||
+        /[\x00-\x20\\<>"`]/.test(url) ||
+        parsed.href.length > 900
+      )
+        return invalid(
+          "请粘贴完整的 https:// 主页网址，不能包含空格、用户名或密码。",
+        );
+      if (links.some((x) => x.url === parsed.href))
+        return invalid("这条链接已添加，请删除重复项。");
+      links.push({ label, url: parsed.href });
+    }
+    const position = $("#socialPos").value;
+    change(() => (design.visual.social = { position, links }));
+    modal.close();
+    focusFooter = true;
+    refresh();
+  };
+  show();
+  modal.showModal();
 }

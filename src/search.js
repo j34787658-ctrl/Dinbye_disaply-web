@@ -308,6 +308,12 @@ export function variantsFor(path, options, record) {
       redirects.some(([from]) => from === key || from === href)
     )
       return [];
+    if (path.startsWith("/page/")) {
+      const custom = options.standalone?.find(
+        (p) => p.on && "/page/" + p.slug === path,
+      );
+      if (!custom?.words[code]?.title || !custom.words[code]?.body) return [];
+    }
     if (record && code !== "en" && !(code === "zh" ? record.zh : record[code]))
       return [];
     if (trans.length && !trans.some(([k]) => k.startsWith(code + "/")))

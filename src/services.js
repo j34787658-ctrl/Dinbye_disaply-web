@@ -1,3 +1,4 @@
+import { cleanStructure } from "./navigation.js";
 import { cleanVisual } from "./visual.js";
 import { cleanV, sha } from "./operations.js";
 // Additional tables are independent of V1 data. No ALTER or DROP on upgrade.
@@ -234,6 +235,7 @@ export function config(x, str, picture, fail) {
     };
   }
   if (x.visual) v.visual = cleanVisual(x.visual, str, picture, fail);
+  Object.assign(v, cleanStructure(x, str, fail));
   v.v3 = cleanV(x.v3, str, picture, fail);
   return v;
 }

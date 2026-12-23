@@ -207,8 +207,8 @@ try {
   console.log(
     "OK · " +
       (process.env.DINBYE_PREVIOUS_DIR || process.env.DINBYE_V31_DIR
-        ? "previous → V5.0"
-        : "V5.0") +
+        ? "previous → V5.2"
+        : "V5.2") +
       " content, uploads, inquiry, attachment, URL rules, roles, drafts, publish, conflict, legacy settings, slides and recovery",
   );
 } finally {

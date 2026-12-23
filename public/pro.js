@@ -1,5 +1,8 @@
 const panels2 = {
+  standalone: "独立页面",
+  navigation: "顶部导航",
   layout: "页面布局",
+  social: "页脚社交链接",
   keywords: "关键词优化",
   privacy: "隐私中心",
   policies: "政策管理",
@@ -20,7 +23,10 @@ const panels2 = {
 const scopes = {
   admin: Object.keys(panels2),
   editor: [
+    "standalone",
+    "navigation",
     "layout",
+    "social",
     "keywords",
     "canvas",
     "builder",
@@ -809,6 +815,8 @@ async function renderExtra() {
     return studio3(el, o);
   const fn = {
     builder,
+    standalone: standalonePanel,
+    navigation: navigationPanel,
     keywords: keywordPanel,
     library: documentsPanel,
     seo: seoPanel,

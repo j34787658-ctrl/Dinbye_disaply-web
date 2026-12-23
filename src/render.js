@@ -1,3 +1,4 @@
+import { pagePath, sitePages, menuHTML, titles } from "./navigation.js";
 import { postPath, extension, latest, homeLayout } from "./layout.js";
 import { carousel, editable, model } from "./visual.js";
 import {
@@ -10,7 +11,7 @@ import {
   graph,
   localize,
 } from "./search.js";
-import { builtin, pages3, wording } from "./pages.js";
+import { builtin, pages3, wording, publishedPaths } from "./pages.js";
 import {
   langs,
   prefix,
@@ -241,7 +242,26 @@ export function render(
   const seeAll = L("View all|查看全部|Alle ansehen|Voir tout|Ver todo");
   const journals =
     a(pre + "/articles", postLabel) + a(pre + "/news", newsLabel);
-  const nav = `<header><div class="wrap bar">${a(home, `<span${mark("settings:main:logo", "品牌 Logo", s.logo, "image")}>${logo}</span>`)}<nav><details><summary>${txt("nav-label", label, "导航文字")}${icon("down")}</summary><div>${a(cat, all) + navGroups}</div></details><details><summary>${txt("nav-solutions", solutions, "导航文字")}${icon("down")}</summary><div>${uses.map(([x, , , slug]) => a(sol + "/" + slug, e(x))).join("")}</div></details><details><summary>${txt("nav-resources", resources, "导航文字")}${icon("down")}</summary><div>${a(res, t("Display Guides", "选型指南")) + journals + a(pre + "/downloads", downloads) + a(pre + "/compare", comparison) + a(pre + "/list", cart) + a(pre + "/saved", w.saved) + a(pre + "/policies", w.legal) + a(pre + "/quote?intent=distributor", w.distributor)}</div></details>${a(pre + "/about", txt("nav-about", about, "导航文字"))}</nav><div class="tools"><button id="find" aria-label="${search}">${icon("search")}</button>${language}<a class="basket" href="${pre}/list" aria-label="${cart}"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65"><path d="M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 1 1 8 0v4"/></svg><b id="count">0</b></a>${button("nav-quote", request, q, icon("up"), "btn small")}<button id="menu" aria-label="Menu" aria-expanded="false">${icon("menu")}</button></div></div></header>
+  const livePages = sitePages(options),
+    standalone = sitePages(options, !!options.editorPreview).find(
+      (x) => pagePath(x) === path,
+    );
+  const customNav = options.topMenu
+    ? menuHTML(
+        options.topMenu,
+        [
+          ...links(products, allPosts),
+          ...publishedPaths(v),
+          ...livePages.map(pagePath),
+        ],
+        code,
+        pre,
+        options,
+        e,
+        icon("down"),
+      )
+    : null;
+  const nav = `<header><div class="wrap bar">${a(home, `<span${mark("settings:main:logo", "品牌 Logo", s.logo, "image")}>${logo}</span>`)}<nav${customNav != null ? ' class="customMenu"' : ""}>${customNav ?? `<details><summary>${txt("nav-label", label, "导航文字")}${icon("down")}</summary><div>${a(cat, all) + navGroups}</div></details><details><summary>${txt("nav-solutions", solutions, "导航文字")}${icon("down")}</summary><div>${uses.map(([x, , , slug]) => a(sol + "/" + slug, e(x))).join("")}</div></details><details><summary>${txt("nav-resources", resources, "导航文字")}${icon("down")}</summary><div>${a(res, t("Display Guides", "选型指南")) + journals + a(pre + "/downloads", downloads) + a(pre + "/compare", comparison) + a(pre + "/list", cart) + a(pre + "/saved", w.saved) + a(pre + "/policies", w.legal) + a(pre + "/quote?intent=distributor", w.distributor)}</div></details>${a(pre + "/about", txt("nav-about", about, "导航文字"))}`}</nav><div class="tools"><button id="find" aria-label="${search}">${icon("search")}</button>${language}<a class="basket" href="${pre}/list" aria-label="${cart}"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65"><path d="M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 1 1 8 0v4"/></svg><b id="count">0</b></a>${button("nav-quote", request, q, icon("up"), "btn small")}<button id="menu" aria-label="Menu" aria-expanded="false">${icon("menu")}</button></div></div></header>
  <dialog id="lookup"><form action="${cat}">${icon("search")}<input name="q" type="search" placeholder="${search}" autofocus required><button aria-label="${search}">${arrow}</button><button type="button" id="close" aria-label="Close">${icon("close")}</button></form></dialog>`;
   const contact = [
     s.email &&
@@ -258,8 +278,29 @@ export function render(
   ]
     .filter(Boolean)
     .join("");
+  const accounts = options.visual?.social;
+  const networks = {
+    linkedin:
+      '<rect x="2" y="2" width="20" height="20" rx="3" fill="#0a66c2"/><path fill="white" d="M5 9h3v10H5zM10 9h3v1.4Q14 8.6 16 8.7Q19.4 8.6 19.4 13v6h-3v-5.3Q16.4 11.4 14.8 11.4Q13 11.4 13 13.8V19h-3Z"/><circle cx="6.5" cy="6.3" r="1.7" fill="white"/>',
+    facebook:
+      '<circle cx="12" cy="12" r="11" fill="#1769e1"/><path fill="white" d="M10 23v-9H7v-3h3V9q0-5 5-5h2v3h-1.5Q14 7 14 9v2h3l-.6 3H14v9z"/>',
+    instagram:
+      '<g stroke="#bd286c" stroke-width="2.1" fill="none"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><circle cx="12" cy="12" r="4.5"/></g><circle fill="#bd286c" cx="17.6" cy="6.6" r="1.3"/>',
+    youtube:
+      '<rect x="1" y="4.5" width="22" height="15" rx="4" fill="#e11"/><path fill="white" d="M10 8l6.8 4-6.8 4z"/>',
+  };
+  const profiles = accounts?.links?.length
+    ? `<div class="socialLinks">${accounts.links
+        .map(({ label, url }) => {
+          const glyph =
+            networks[label.toLowerCase()] ||
+            '<path d="M5 19L19 5M6 5h13v13" stroke="currentColor" stroke-width="2" fill="none"/>';
+          return `<a target="_blank" rel="noopener noreferrer" href="${e(url)}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24">${typeof glyph === "string" ? glyph : ""}</svg>${e(label)}</a>`;
+        })
+        .join("")}</div>`
+    : "";
   const footer = (links3) =>
-    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${txt("footer", t("Commercial display solutions", "商用显示解决方案"), "页脚简介")}</p></div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + journals + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(q, request + " ↗") + contact}</div></div>${links3}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
+    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${txt("footer", t("Commercial display solutions", "商用显示解决方案"), "页脚简介")}</p>${accounts?.position !== "bottom" ? profiles : ""}</div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + journals + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(q, request + " ↗") + contact}</div></div>${links3}${accounts?.position === "bottom" ? profiles : ""}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
   const kicker = (x) => `<div class="kicker">${e(x)}</div>`;
   const intro = (h, k = "Dinbye", m = "") =>
     `<div class="intro">${kicker(k)}<h1${m}>${e(h)}</h1></div>`;
@@ -356,7 +397,23 @@ export function render(
         ? options.privacy
         : options[code + "Privacy"],
   });
-  if (comparisonPage) {
+  if (standalone) {
+    const local = standalone.words[code],
+      fallback = standalone.words.en;
+    title = titles(standalone, code);
+    const prose = local?.body || fallback.body;
+    desc = prose.split("\n")[0] || title;
+    const field = (k, label, kind, val) =>
+      mark(
+        "standalone:" + standalone.slug + ":" + code + "-" + k,
+        label,
+        val,
+        kind,
+      );
+    body = frame(
+      `<article class="policy customDoc">${intro(title, "Dinbye", field("title", "独立页面标题", "text", title))}<div class="rich"${field("body", "独立页面正文", "rich", prose)}>${rich(prose)}</div></article>`,
+    );
+  } else if (comparisonPage) {
     const entry = guide.sizing(comparisonPage);
     title = entry.title;
     desc = entry.summary;
@@ -367,6 +424,14 @@ export function render(
     );
   } else if (extra3.body) {
     body = extra3.body;
+    if (path === "/site-map" && livePages.length)
+      body += frame(
+        '<div class="directory">' +
+          livePages
+            .map((p) => a(pre + pagePath(p), e(titles(p, code))))
+            .join("") +
+          "</div>",
+      );
     title = extra3.title;
     desc = title + " | Dinbye";
   } else if (path === "/") {
@@ -666,7 +731,9 @@ export function render(
     status = 404;
     body = frame(intro(title, "404") + btn(home, t("Home", "返回首页")));
   }
-  const addons = options.visual?.layouts?.[path];
+  const addons =
+    options.visual?.layouts?.[path] ||
+    (options.editFields ? [{ type: "main" }] : null);
   if (path !== "/" && status === 200 && addons)
     body = addons
       .filter((x) => !x.hidden)

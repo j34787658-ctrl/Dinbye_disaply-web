@@ -1,3 +1,4 @@
+import { pagePath, sitePages, titles } from "./navigation.js";
 import { postPath } from "./layout.js";
 import { groups } from "./catalog.js";
 import { model, cleanVisual } from "./visual.js";
@@ -5,8 +6,9 @@ import { render, links } from "./render.js";
 import { actual, splitPath } from "./languages.js";
 import { snapshot } from "./services.js";
 
-const editablePages = (d) =>
-  links(
+const editablePages = (d) => [
+  ...sitePages(d.options, true).map(pagePath),
+  ...links(
     d.products.filter((p) => p.active),
     d.posts.filter((p) => p.active),
   ).filter(
@@ -15,7 +17,8 @@ const editablePages = (d) =>
       /^\/(products|solutions|product|resources|articles|news|about|quote|downloads)(\/|$)/.test(
         x,
       ),
-  );
+  ),
+];
 const ownerKey = (actor, role) => JSON.stringify([actor, role]);
 const mismatch = "站点内容已更新，请刷新编辑器后再编辑，避免覆盖他人的更改。";
 async function ensureDraft(db) {
@@ -87,6 +90,10 @@ export async function designAPI({
         if (url) media.push({ url, alt: key });
     }
     const labels = Object.fromEntries([
+      ...sitePages(d.options, true).map((p) => [
+        pagePath(p),
+        "独立页 · " + titles(p, "zh") + (p.on ? "" : " · 草稿"),
+      ]),
       ...d.products
         .filter((x) => x.active)
         .map((x) => ["/product/" + x.id, "产品 · " + (x.cn || x.name)]),
@@ -181,6 +188,18 @@ export async function designAPI({
     )
       d.options[field] = str(x, 4000);
     else if (
+      type === "standalone" &&
+      /^(en|zh|fr|de|es)-(title|body)$/.test(field)
+    ) {
+      const item = d.options.standalone?.find((p) => p.slug === id),
+        [c, k] = field.split("-");
+      if (!item) fail(409, "独立页面已被移除");
+      const val = str(x, k === "body" ? 12000 : 150);
+      if (!val && c === "en" && (item.on || k === "title"))
+        fail(400, "英文标题及已发布的英文正文不能为空");
+      item.words[c] ??= { title: "", body: "" };
+      item.words[c][k] = val;
+    } else if (
       ["products", "posts"].includes(type) &&
       [
         "name",
@@ -239,6 +258,7 @@ export async function designAPI({
       {
         ...d.options,
         preview: false,
+        editorPreview: true,
         editFields: readonly ? undefined : fields,
       },
     );

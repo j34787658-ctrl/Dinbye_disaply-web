@@ -34,6 +34,31 @@ export function validURL(value, fail) {
     fail(400, "不支持此网址");
   return value;
 }
+function cleanSocial(value, fail) {
+  const { links = [], position = "brand" } = value || {};
+  if (!Array.isArray(links) || links.length > 12)
+    fail(400, "页脚最多放 12 条社交链接");
+  const used = new Set();
+  return {
+    position: position === "bottom" ? "bottom" : "brand",
+    links: links.map((row) => {
+      const label = typeof row?.label === "string" ? row.label.trim() : "",
+        url = typeof row?.url === "string" ? row.url.trim() : "";
+      if (
+        !label ||
+        label.length > 40 ||
+        url.length > 900 ||
+        !/^https:\/\/[^/]/i.test(url)
+      )
+        fail(400, "请检查社交平台名称及 HTTPS 网址");
+      validURL(url, fail);
+      const href = new URL(url).href;
+      if (href.length > 900 || used.has(href)) fail(400, "社交链接重复或过长");
+      used.add(href);
+      return { label, url: href };
+    }),
+  };
+}
 export function cleanVisual(raw, str, picture, fail) {
   if (!raw || !Array.isArray(raw.slides) || raw.slides.length > 40)
     fail(400, "每个首页可配置 0–40 张轮播图");
@@ -100,6 +125,7 @@ export function cleanVisual(raw, str, picture, fail) {
   };
   return {
     slides,
+    social: cleanSocial(raw.social, fail),
     layouts: normalizeLayouts(raw.layouts, fail),
     seconds: [0, 3, 5, 7, 10].includes(raw.seconds) ? raw.seconds : 0,
     text: map(raw.text, (x) => str(x, 4000)),

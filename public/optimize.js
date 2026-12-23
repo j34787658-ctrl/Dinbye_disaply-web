@@ -18,6 +18,9 @@ function keywordPanel(el, o) {
   ])
     for (const x of db[type])
       names[prefix + x.id] = (x.cn || x.name) + (x.active ? "" : " · 草稿");
+  for (const x of o.standalone || [])
+    names["/page/" + x.slug] =
+      (x.words.zh?.title || x.words.en.title) + (x.on ? "" : " · 草稿");
   const pagesMap = Object.fromEntries(
     db.links.map((k) => [k, names[k] ? names[k] + "   " + k : k]),
   );
@@ -154,7 +157,7 @@ function keywordPanel(el, o) {
     at("kwOnline").href = path;
     at("kwEdit").href = "/admin/edit?page=" + encodeURIComponent(key());
     at("kwEdit").hidden =
-      !/^\/($|(?:products?|solutions|news|articles|resources|quote|downloads|about)(?:\/|$))/.test(
+      !/^\/($|(?:products?|page|solutions|news|articles|resources|quote|downloads|about)(?:\/|$))/.test(
         f.route.value,
       );
     snapshot = {};

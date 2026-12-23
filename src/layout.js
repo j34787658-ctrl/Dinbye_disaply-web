@@ -58,7 +58,7 @@ export function normalizeLayouts(raw, fail) {
   let total = 0;
   for (const [path, list] of Object.entries(raw || {})) {
     if (
-      !/^\/(?:products|solutions|product|resources|news|articles|quote|downloads|about)?(?:\/[a-z0-9-]{1,80})?$/.test(
+      !/^\/(?:products|solutions|product|resources|page|news|articles|quote|downloads|about)?(?:\/[a-z0-9-]{1,80})?$/.test(
         path,
       ) ||
       path.includes("//") ||
