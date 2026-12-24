@@ -1,0 +1,176 @@
+.desk62 {
+  max-width: 1180px;
+  overflow-wrap: anywhere;
+}
+.d62bar,
+.d62tabs {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.d62bar {
+  background: #171717;
+  padding: 24px 26px;
+  color: white;
+  border-radius: 16px 16px 0 0;
+}
+.d62bar h3 {
+  font-size: 24px;
+  margin: 4px 0;
+  color: white;
+}
+.d62bar small {
+  color: #ff8755;
+  font-weight: bold;
+  letter-spacing: 0.14em;
+}
+.d62bar a {
+  color: #fff;
+}
+.d62tabs {
+  background: #fff;
+  justify-content: flex-start;
+  padding: 12px;
+  box-shadow: 0 3px 12px #16161608;
+  border-radius: 0 0 14px 14px;
+  margin-bottom: 20px;
+}
+.desk62 button[aria-pressed="true"] {
+  background: #161616;
+  color: white;
+  border-color: #161616;
+}
+.desk62 button[aria-pressed="true"] small {
+  color: #eee;
+}
+.d62brief,
+.d62note {
+  grid-column: 1/-1;
+}
+.d62note,
+.d62copy {
+  background: #fff6ef;
+  border-left: 3px solid #f85416;
+  margin: 18px 0;
+  padding: 14px 17px;
+  color: #5a3829;
+  border-radius: 4px;
+}
+.d62copy {
+  white-space: pre-wrap;
+  max-height: 460px;
+  overflow: auto;
+}
+.desk62 p,
+.desk62 small {
+  line-height: 1.65;
+}
+.desk62 .actions,
+.desk62 details {
+  margin: 14px 0;
+}
+.d62asset {
+  display: grid;
+  grid-template-columns: minmax(160px, 23%) 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.d62asset img,
+.d62pdf {
+  width: 100%;
+  display: block;
+  object-fit: contain;
+  max-height: 220px;
+  border-radius: 10px;
+  background: #eee;
+}
+.d62pdf {
+  padding: 25px;
+  background: #fff0e6;
+}
+.desk62 .box {
+  margin-bottom: 18px;
+}
+.d62gear {
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 26px;
+}
+.d62gear > * {
+  min-width: 0;
+}
+.d62gear #gearList62 button {
+  width: 100%;
+  text-align: left;
+  display: block;
+  height: auto;
+  margin-bottom: 6px;
+  padding: 12px;
+}
+.d62gear small {
+  display: block;
+}
+.spec62 {
+  display: grid;
+  grid-template-columns: 1fr 0.9fr 1.25fr 40px;
+  gap: 6px;
+  margin: 10px 0;
+}
+.spec62 input {
+  min-width: 0;
+  width: 100%;
+}
+.desk62 label.check {
+  margin: 14px 0;
+}
+.desk62 button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.desk62 summary {
+  cursor: pointer;
+}
+#law62 textarea {
+  min-height: 285px;
+}
+.desk62 .form > * {
+  min-width: 0;
+}
+.desk62 .form input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+}
+.desk62 .actions {
+  flex-wrap: wrap;
+}
+.d62entry {
+  margin-bottom: 18px;
+  border-left: 4px solid #ff541a;
+}
+@media (max-width: 980px) {
+  .d62gear,
+  .d62asset {
+    grid-template-columns: 1fr;
+  }
+  #gearList62 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .desk62 .form {
+    grid-template-columns: 1fr;
+  }
+  .spec62 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .d62tabs button {
+    flex: auto;
+  }
+}
+.d62warranty {
+  padding: 14px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+}

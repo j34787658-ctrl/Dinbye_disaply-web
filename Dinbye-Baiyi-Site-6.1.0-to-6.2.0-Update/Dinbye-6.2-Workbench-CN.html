@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dinbye 6.2.0 · 上线工作台操作指南</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4f1;font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif;color:#202225}main,header>div,nav>div{width:min(936px,92%);margin:auto}header{background:#16181a;color:#fff;padding:44px 0 48px;border-top:5px solid #ff581f}strong{font-weight:700}header b,em{font-style:normal;color:#ff703b;letter-spacing:.06em;font-weight:750}h1,h2{line-height:1.35;margin:16px 0}h1{font-size:clamp(30px,5vw,52px)}h2{font-size:24px}header p{max-width:710px;color:#dadbdf;margin:0}nav{position:sticky;top:0;background:#fff;border-bottom:1px solid #ddd}nav>div{display:flex;align-items:center;gap:22px;overflow:auto;white-space:nowrap;padding:12px 0}a{color:#075980;text-underline-offset:4px}nav a{color:#222;font-weight:bold;text-decoration:none}section{padding:clamp(18px,4vw,40px);background:white;border-radius:16px;margin:22px auto;scroll-margin-top:80px}aside{background:#fff0e7;padding:16px;border-left:4px solid #fc521f}ol,ul{padding-left:24px}li{margin:9px 0}code,pre{background:#f0f1f1;padding:2px 5px;border-radius:4px;font-size:.95em;overflow-wrap:anywhere}pre{padding:16px;white-space:pre-wrap}label{display:flex;align-items:baseline;gap:9px;border-bottom:1px solid #eee;padding:10px 0}input{accent-color:#cf4814;flex-shrink:0}button{color:white;background:#24262a;padding:10px 16px;border:0;border-radius:6px;cursor:pointer}small{color:#515961}h3{margin:24px 0 4px}p{margin:8px 0}#count{margin-left:auto}footer{padding:12px 0 45px}details{margin:12px 0;border:1px solid #eee;border-radius:10px;padding:14px}summary{cursor:pointer;font-weight:bold}@media print{body{background:white;font-size:11pt}header{color:#171717;background:white;padding:12px 0}header p{color:#222}section{padding:6px 0;margin:6px auto}nav,button{display:none}label,li,h2{break-inside:avoid}h2,h3{break-after:avoid}}
+</style>
+<header><div><b>DINBYE　/　发布版本 6.2.0</b><h1>这几天，在后台逐项完善网站</h1><p>资料可以分次准备。照片和证书可先上传，政策可先存草稿。质保条件、客户标志及资质请在核实后再公开。本文离线可用，不会访问你的后台。</p></div></header>
+<nav><div><a href="#install">升级</a><a href="#media">公司与照片</a><a href="#products">配件与政策</a><a href="#mail">邮箱</a><a href="#schedule">自动重试</a><a href="#accept">验收</a><b id="count"></b></div></nav>
+<main><section id="install"><em>01　/　INSTALL</em><h2>更新网站一次，后续资料在后台改</h2>
+<p>先在 GitHub 生产分支根目录查 <code>package.json</code> 的 version，再核对 Pages → Deployments 中当前 Production 成功提交。不同电脑使用相同的线上管理地址。已保存记录依赖同一套云端数据。</p>
+<ol><li>用管理员登录当前网站 <code>/admin</code> → 备份与恢复，导出加密整站包。单独保管密码。在 GitHub 用 Code → Download ZIP 留存当前代码和提交号。更新前保存正在编辑的内容。</li>
+<li>按仓库版本选择 <strong>5.3.0、6.0.0 或 6.1.0</strong> 对应的一个直升包，文件名从原版本起，以 <code>to-6.2.0-Update.zip</code> 结尾。自改过源码或版本不匹配时用完整源码对比合并，先在独立测试环境验证。</li>
+<li>解压后，把里面全部文件夹和文件一起放入原仓库根目录。浏览器上传可用 Add file → Upload files。检查 <code>public/desk.js</code>、<code>src/workbench.js</code>、<code>functions/[[path]].js</code> 及根目录 package.json 等路径后提交。不要上传整个 ZIP，也不要把文件再套一层目录。</li>
+<li>保持原 Cloudflare Pages 项目、DB、已有 FILES 和密钥。使用 Node.js 24、<code>npm run build</code>、输出目录 <code>public</code>。Preview 环境与正式库、文件、邮件、部署密钥隔离。等待 Production 成功，访问首页初始化新增表。无须手动运行 SQL。</li>
+<li>打开 <code>https://你的网站域名/admin</code>，按 Ctrl + F5 后用管理员身份登录。看到左侧 <strong>6.2.0 → 上线工作台</strong> 即可操作。核对历史内容、询盘和附件。敏感修改需再次验证管理员身份。运营、业务和客服账号不能进入工作台。</li></ol>
+<aside>源码包不包括线上业务数据。发生异常时先停止内容编辑，记录新询盘，回滚代码到此前成功提交。数据库不会随代码回滚。新资料有独立访问控制，<strong>已有未公开资料时请勿直接回滚到旧版</strong>，先隔离访问或使用独立测试库恢复验证。原有 6.0、6.1 指南供参考，邮件重试优先按本指南操作。</aside></section>
+<section id="media"><em>02　/　COMPANY</em><h2>公司信息与工厂资料</h2><h3>公司信息 → 保存并发布</h3>
+<p>填写公司英文全称、城市和国家、办公地址、联系人渠道、工作时间等。WhatsApp 只填国际号码数字。该表公开的业务邮箱用于网页展示，实际接收询盘的邮箱在「邮箱验证」设置。同步隐私中心前请确认主体、地址和隐私邮箱都正确，已发布的政策正文需要另行修改。</p>
+<p>保存后从 <code>/contact</code> 查看地址和联系方式，从 <code>/about</code> 和页脚核对公司名与城市。原有展示卡片可继续在「企业与联系」排序，在「品牌与市场」发布图文。自定义顶部导航可手动加入 <code>/contact</code>。</p>
+<h3>工厂与证书 → 选择分类 → 批量上传为草稿</h3>
+<ol><li>工厂相册支持 JPG、PNG、WebP。认证与授权资料还支持 PDF。D1 存储每份最多 800 KB，已有 R2 FILES 绑定每份最多 5 MB。合计最多 60 份。先做文件查毒、脱敏和授权核实。</li>
+<li>为每份资料填写英文名、中文名和说明。证书可设置到期日期，按 UTC 日期过期自动隐藏。勾选授权确认与公开选项，点击「保存此项」。请一份一份保存，刷新后再编辑下一份。</li>
+<li>公开的资料会显示在 About 页面下方，访客可下载。取消公开并保存可下架，上移可调顺序。更换文件时先上传新版本，再下架旧文件。移除操作保留原始存储和历史备份，不会收回访客已下载的副本。</li></ol>
+<small>需要暂存的资料请使用工作台上传。旧版「下载中心」或普通公开图片地址不具备本模块的草稿访问限制。</small></section>
+<section id="products"><em>03　/　PRODUCTS & POLICIES</em><h2>配件参数与政策审核</h2>
+<h3>配件参数 → 选中型号 → 保存此产品</h3><p>缺参数的记录优先显示。8 款配件各有预设参数名，参数值需要根据工程资料填写。投屏器核对无线标准、输出和兼容系统。智能笔核对型号与供电。麦克风核对拾音范围和接口。摄像头核对视场角与帧率。四款支架或底座核对承重、VESA 孔距、适配范围和安装方式。</p>
+<p>按「英文名称、中文名称、参数值」逐行填写。参数值建议使用英文和国际单位。可增加或删除行，空值行不保存。对外发布前勾选核实。如资料暂缺，取消公开再保存为草稿。新建产品、上传产品图片继续使用「产品管理」。</p>
+<h3>政策审核 → 保存草稿 → 审核并发布</h3>
+<p>选择栏目和语言。支持手写或导入 UTF-8 TXT / MD，正文最多 15,000 字符。可按需载入英文提纲，填写并移除所有双中括号。质保期限页的中、英文模式支持输入月数、适用型号与起算条件，点「插入正文末尾」后再审核。公司政策由你决定，系统不会自动承诺质保期限。</p>
+<p>展开对照已发布版本，核实适用主体、保存期限、联系渠道、保修例外和售后责任。填写政策日期、版本并勾选审核后发布。单独放弃草稿不会撤下线上版本。下架隐私和 Cookie 自定义文案后可能仍显示基础说明；其他语言可能回退英文。历史政策请复核，提纲不能替代适用市场的合规审核。</p></section>
+<section id="mail"><em>04　/　EMAIL</em><h2>验证企业邮箱收件</h2>
+<p>先开通能正常收件的邮箱，按邮件服务商要求配置 DNS 并在 Resend 验证发信域名。工作台可以修改销售通知地址，域名注册、邮箱开户和 DNS 配置仍需在相应服务商处完成。</p>
+<ol><li>Cloudflare 原 Pages 项目 → Settings → Variables and Secrets，确认环境为 Production，将 <code>RESEND_API_KEY</code> 作为 Secret 保存。已配置可继续用。重新部署后再进后台。</li>
+<li>「邮箱验证」填写纯发件地址和销售收件地址。点「发送测试询盘」，只向填写的邮箱发送虚拟询盘，不产生真实客户记录。查收邮件，10 分钟内输入 6 位验证码并点「确认收件并启用」。未确认之前原地址继续有效。</li>
+<li>使用自己的外部测试邮箱在前台提交申请。比对后台询盘编号、尺寸、数量和销售收件箱，并点回复查看收件人。安全提醒、客户回执等其他邮件仍使用原 Pages 环境变量 MAIL_FROM、MAIL_TO，请分别测试。</li></ol>
+<aside>后台覆盖地址仅用于销售通知，含尚待重试的邮件。恢复环境变量前请先核对原地址。发信验证与定时任务状态存入当前 D1，不写入可迁移的内容备份。更换数据库后重新验证与配置。</aside></section>
+<section id="schedule"><em>05　/　WORKER</em><h2>从后台部署独立邮件重试任务</h2>
+<p>本步骤可等正式主域名确定后再做。未部署期间仍可使用「立即处理到期队列」。已部署旧版维护 Worker 时先把旧任务的 RETRY_MAIL 设为 0 并更新，保留备份任务，避免两套任务并行。</p>
+<ol><li>确认正式站点通过 HTTPS 可直接访问且无跳转。到原 Pages 项目 Production 增加以下设置。只在本人控制的生产项目配置，在部署前确认源码可信。<pre>SITE_ORIGIN              正式主网址，含 https://，不带路径
+DINBYE_CF_ACCOUNT        Cloudflare 账户 ID，32 位，非区域 ID
+DINBYE_DEPLOY_TOKEN      临时部署令牌，必须使用 Secret 类型</pre></li>
+<li>在 Cloudflare 创建短期 API Token，将资源限制到目标账户，授予 Workers Scripts Write（界面可能显示 Workers Scripts → Edit）。这个权限可更改账户中的 Worker，禁止使用全局 API Key 或将令牌提交到 GitHub、聊天、后台表单。保存并重新部署 Pages。</li>
+<li>先完成邮箱收件验证。打开管理员后台 → 上线工作台 → 自动重试。核对目标主站，点「部署独立 Worker」，按提示输入 <code>DEPLOY</code>。这一步才会调用真实 Cloudflare API。任务使用随机专用名称，不需要把邮件密钥或客户数据复制到定时 Worker。</li>
+<li>Cloudflare 的 Workers 列表中查看生成的 <code>dinbye-retry-…</code>，核对定时触发器 <code>*/15 * * * *</code>。等触发器生效并运行后刷新工作台，查看「最近一次自动执行」。部署成功后及时撤销临时 Token 并从 Pages 移除部署 Secret，重新部署 Pages。定时任务继续运行。</li>
+<li>若一直没有记录，检查 Worker 日志、SITE_ORIGIN 和站点转发规则，确认定时回调 <code>/api/retry-tick</code> 可接收专用验证请求。不要放开后台或其他路径。上传或设置定时任务中途失败，可在核对权限后重试。域名更换后需更新主网址，用新的临时授权重新部署。</li></ol>
+<p>每轮最多处理 3 条到期通知。临时故障最多追加 3 次，长期失败需核对服务商及邮箱后再手动处理。暂停处理仍会收到定时触发，彻底停止需在 Cloudflare 移除对应触发器。这里只部署邮件重试，不自动启用清理或备份。域名、企业邮箱、邮件服务和云资源受各自套餐限制。</p>
+<small>官方文档　<a href="https://developers.cloudflare.com/workers/configuration/multipart-upload-metadata/">Worker 上传配置</a>　<a href="https://developers.cloudflare.com/api/workers/scripts/schedules/methods/update/">定时任务接口</a>　<a href="https://developers.cloudflare.com/pages/configuration/custom-domains/">Pages 域名绑定</a>　<a href="https://resend.com/docs/dashboard/domains/introduction">发件域名</a></small></section>
+<section id="accept"><em>06　/　CHECKLIST</em><h2>上线前最后验收</h2><div id="tasks"></div><p><button id="print">打印或存为 PDF</button>　<button id="reset">清空勾选</button></p><small id="tip">勾选记录仅保存在此浏览器，不会改变网站状态。跨电脑时请打印保存。</small></section>
+<footer>Dinbye / 6.2.0　·　2026.12.24</footer></main><script>
+const items=['生产版本、备份、旧询盘和附件已确认。','公司主体、联系方式、地址与隐私邮箱正确。','工厂照片和证书已获授权，公开与未公开文件分别抽查。','8 款配件已补充参数或转为草稿。','隐私、质保和售后政策已按适用语言审核。','已验证销售邮箱并通过前台真实测试收件。','已在正式主域名复核证书、旧链接跳转、Turnstile 与后台登录。','独立重试任务有运行记录，临时部署 Token 已撤销。'];
+const key='dinbye-62-check',by=id=>document.getElementById(id);let done=[];
+try{done=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(done))done=[]}catch{}
+function draw(){by('tasks').innerHTML=items.map((x,i)=>'<label><input type="checkbox" '+(done.includes(i)?'checked':'')+'><span>'+String(i+1).padStart(2,'0')+'　'+x+'</span></label>').join('');count()}
+function count(){done=[...document.querySelectorAll('#tasks input')].flatMap((v,i)=>v.checked?[i]:[]);by('count').textContent=done.length+' / '+items.length;try{localStorage.setItem(key,JSON.stringify(done))}catch{by('tip').textContent='浏览器不支持本地保存，请离开前打印。'}}
+by('tasks').onchange=count;by('print').onclick=()=>window.print();by('reset').onclick=()=>{if(confirm('清空这份指南中的勾选记录？')){done=[];draw()}};draw()
+</script></html>

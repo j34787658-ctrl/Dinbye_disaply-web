@@ -1,0 +1,919 @@
+import { displays62 } from "./workbench.js";
+import { aboutCards, articleText, relatedPosts, productNotes } from "./show.js";
+import { groupMap } from "./categories.js";
+import { pagePath, sitePages, menuHTML, titles } from "./navigation.js";
+import { postPath, extension, latest, homeLayout } from "./layout.js";
+import { carousel, editable, model } from "./visual.js";
+import {
+  guides,
+  guidePath,
+  searchContent,
+  metadata,
+  variantsFor,
+  alternates,
+  graph,
+  localize,
+} from "./search.js";
+import { builtin, pages3, wording, publishedPaths } from "./pages.js";
+import {
+  langs,
+  prefix,
+  translate,
+  industries,
+  regional,
+  splitPath,
+  actual,
+} from "./languages.js";
+import { initial } from "./services.js";
+import { groups as original, variants } from "./catalog.js";
+export const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const e = esc;
+const paths = {
+  arrow: "M4 12h16m-6-6 6 6-6 6",
+  up: "M5 19 19 5M6 5h13v13",
+  down: "m6 9 6 6 6-6",
+  search: "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2 6 6 6",
+  globe:
+    "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2q-9 10 0 20 9-10 0-20Z",
+  menu: "M2 6h20M2 12h20M2 18h20",
+  close: "m5 5 14 14M19 5 5 19",
+  download: "M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5",
+};
+const icon = (key = "arrow") =>
+  `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
+const arrow = icon();
+export const brand = `<span class="brand"><img src="/mark.svg" alt="" width="36" height="36">Dinbye</span>`;
+export const links = (products, posts, groups = original) => [
+  "/",
+  "/products",
+  "/solutions",
+  "/about",
+  "/contact",
+  "/resources",
+  "/articles",
+  "/news",
+  "/quote",
+  "/privacy",
+  ...builtin,
+  "/downloads",
+  ...guides(products).map(guidePath),
+  "/compare",
+  "/list",
+  ...industries.map((x) => "/solutions/" + x[0]),
+  ...Object.keys(groups).map((g) => "/products/" + g),
+  ...products.map((p) => "/product/" + p.id),
+  ...posts.map(postPath),
+];
+export function render(
+  url,
+  products,
+  posts,
+  s,
+  ready,
+  r2,
+  opt = {},
+  siteKey = "",
+) {
+  if (!opt.editorPreview)
+    posts = posts.filter(
+      (p) =>
+        p.active !== false &&
+        (!p.publishAt || Date.parse(p.publishAt) <= Date.now()),
+    );
+  products = products.map((p) =>
+    p.specs?.includes("Wireless / 无线")
+      ? { ...p, specs: p.specs.replaceAll("Wireless / 无线", "Wireless") }
+      : p,
+  );
+  const options = { ...initial, ...opt },
+    parentGroup = new Map(
+      (options.categories || []).map((c) => [c.id, c.parent]),
+    ),
+    groups = groupMap(options, options.editorPreview ? undefined : products),
+    { lang: code, path } = splitPath(url.pathname),
+    zh = code === "zh",
+    lang = zh ? "zh-CN" : code,
+    pre = prefix(code),
+    regionalCopy = regional[code]?.map(
+      (v, i) =>
+        options[code + ["Title", "Subtitle", "About", "Privacy"][i]] || v,
+    ),
+    tr = (k) => translate(k, code),
+    t = (a, b) => (zh ? b : tr(a)),
+    l = (a) => (a.length > 2 ? a[langs.indexOf(code)] || a[0] : t(a[0], a[1])),
+    name = (p) => (zh && p.cn ? p.cn : p[code + "Name"] || tr(p.name)),
+    copy = (p) => (zh && p.zh ? p.zh : p[code] || p.text),
+    param = (k) => url.searchParams.get(k) || "",
+    id = path.split("/")[2],
+    home = pre + "/",
+    q = pre + "/quote",
+    cat = pre + "/products",
+    res = pre + "/resources",
+    sol = pre + "/solutions";
+  const w = wording(code),
+    v = options.v3 || {};
+  const label = t("Products", "产品中心"),
+    request = t("Get a Quote", "获取报价"),
+    all = t("All products", "全部产品"),
+    about = t("About", "关于我们"),
+    resources = t("Resources", "资源中心"),
+    solutions = t("Solutions", "解决方案"),
+    search = t("Search products", "搜索产品"),
+    privacy = t("Privacy", "隐私说明");
+  const { mark, text, txt, image, button, item } = editable({
+    options,
+    code,
+    e,
+  });
+  const logo = s.logo
+    ? `<img class="logo" src="${e(s.logo)}" alt="Dinbye">`
+    : brand;
+  const a = (u, x, c = "") => `<a href="${u}" class="${c}">${x}</a>`,
+    btn = (u, x) => a(u, x + arrow, "btn");
+  const guide = searchContent({
+      code,
+      products,
+      e,
+      t,
+      pre,
+      a,
+      name,
+      btn,
+      request,
+      q,
+    }),
+    comparisonPage = guide.find(path),
+    L = localize(code);
+  const meta = options.seoPages[pre + path] || {},
+    origin = options.origin || url.origin;
+  let record,
+    group,
+    items,
+    trail = [];
+  const scene = (i, key = "") => {
+    const src = key && image(key, "");
+    const attr = key ? mark("images:" + key, "场景图片", src, "image") : "";
+    return src
+      ? `<img class="scene vScene" src="${e(src)}" alt="${e(text(key, "Dinbye"))}"${attr}>`
+      : `<div class="scene s${i}"${attr}></div>`;
+  };
+  const groupsList = Object.entries(groups),
+    navGroups = groupsList.map(([g, v]) => a(cat + "/" + g, e(l(v)))).join("");
+  const uses = industries.map(([slug, h, cn, g, idx, txt, z, ...more]) => [
+    text("use:" + slug, t(h, cn)),
+    text("usebody:" + slug, zh ? z : more[langs.indexOf(code) - 2] || txt),
+    g,
+    slug,
+    idx,
+  ]);
+  const downloads = t("Downloads", "下载中心"),
+    comparison = t("Compare", "对比"),
+    add = t("Add to quote", "加入询价"),
+    cart = t("Quote list", "询价清单");
+  const language = `<details class="languages"><summary aria-label="Language">${icon("globe")}${code.toUpperCase()}</summary><div>${langs.map((k, i) => a(e(actual(prefix(k) + path, options) + url.search), ["English", "简体中文", "Deutsch", "Français", "Español"][i])).join("")}</div></details>`;
+  const configData = {
+    w,
+    ready,
+    preview: !!opt.preview,
+    version: v.version || "3.0",
+    tags: {
+      ga: v.ga || "",
+      ads: v.ads || "",
+      gtm: v.gtm || "",
+      pixel: v.pixel || "",
+    },
+    pre,
+    path,
+    siteKey,
+    code,
+    cart,
+    comparison,
+    add,
+    remove: t("Remove", "移除"),
+    listEmpty: t("Your list is empty.", "清单为空"),
+    limit: t("Compare up to four configurations.", "最多对比 4 种配置。"),
+    qty: t("Quantity", "数量"),
+    size: t("Size", "尺寸"),
+    spec: t("Specifications", "产品规格"),
+    choose: t("Choose products", "选择产品"),
+    next: t("Send list", "提交清单"),
+    request,
+    items: products.map((p) => ({
+      id: p.id,
+      name: name(p),
+      image: p.image,
+      sizes: p.sizes,
+      group: l(groups[p.group]),
+      ...(path === "/compare" ? { specs: p.specs } : {}),
+    })),
+    variants: path === "/compare" ? variants : [],
+  };
+  const guard = siteKey
+    ? `<div class="span cf-turnstile" data-sitekey="${e(siteKey)}"></div>`
+    : "";
+  const rich = (text) =>
+    text
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const tag = line.startsWith("## ")
+          ? "h3"
+          : line.startsWith("- ")
+            ? "li"
+            : "p";
+        const content = e(line.replace(/^(## |- )/, ""))
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/__(.+?)__/g, "<em>$1</em>")
+          .replace(
+            /\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,
+            '<a rel="noopener" href="$2">$1</a>',
+          );
+        return tag === "li"
+          ? `<ul><li>${content}</li></ul>`
+          : `<${tag}>${content}</${tag}>`;
+      })
+      .join("");
+  const docs = (id = "") =>
+    options.docs
+      .filter((d) => !id || d.product === id)
+      .map(
+        (d) =>
+          `<a class="doc" download href="${e(d.url)}">${icon("download")} ${e(d.title)} · PDF</a>`,
+      )
+      .join("");
+  const ops = (p, size = "") =>
+    `<div class="ops"><button data-add="${p.id}" data-size="${e(size)}">＋ ${add}</button><button data-compare="${p.id}" data-size="${e(size)}">⇄ ${comparison}</button><button data-fav="${p.id}" aria-label="${w.saved}" aria-pressed="false">♡</button></div>`;
+  const industryLinks = `<div class="sectors">${uses.map(([h, , , slug]) => a(sol + "/" + slug, txt("use:" + slug, h, "行业名称") + icon("up"))).join("")}</div>`;
+  const news = posts.filter((x) => x.channel === "news").sort(latest);
+  const allPosts = posts;
+  posts = posts.filter((x) => x.channel !== "news").sort(latest);
+  const postLabel = L("Articles|文章中心|Artikel|Articles|Artículos"),
+    newsLabel = L(
+      "Industry news|行业新闻|Branchennachrichten|Actualités du secteur|Noticias del sector",
+    );
+  const seeAll = L("View all|查看全部|Alle ansehen|Voir tout|Ver todo");
+  const co = options.showcase || {},
+    contactName = L("Contact us|联系我们|Kontakt|Contactez-nous|Contacto"),
+    contactHref = pre + "/contact";
+  const showNews = news.length > 0,
+    showStories = posts.length > 0;
+  const journals =
+    (showStories ? a(pre + "/articles", postLabel) : "") +
+    (showNews ? a(pre + "/news", newsLabel) : "");
+  const livePages = sitePages(options),
+    standalone = sitePages(options, !!options.editorPreview).find(
+      (x) => pagePath(x) === path,
+    );
+  const customNav = options.topMenu
+    ? menuHTML(
+        options.topMenu,
+        [
+          ...links(products, allPosts, groups).filter(
+            (x) =>
+              (showNews || x !== "/news") && (showStories || x !== "/articles"),
+          ),
+          ...publishedPaths(v),
+          ...livePages.map(pagePath),
+        ],
+        code,
+        pre,
+        options,
+        e,
+        icon("down"),
+      )
+    : null;
+  const nav = `<header><div class="wrap bar">${a(home, `<span${mark("settings:main:logo", "品牌 Logo", s.logo, "image")}>${logo}</span>`)}<nav${customNav != null ? ' class="customMenu"' : ""}>${customNav ?? `<details><summary>${txt("nav-label", label, "导航文字")}${icon("down")}</summary><div>${a(cat, all) + navGroups}</div></details><details><summary>${txt("nav-solutions", solutions, "导航文字")}${icon("down")}</summary><div>${uses.map(([x, , , slug]) => a(sol + "/" + slug, e(x))).join("")}</div></details><details><summary>${txt("nav-resources", resources, "导航文字")}${icon("down")}</summary><div>${a(res, t("Display Guides", "选型指南")) + journals + a(pre + "/downloads", downloads) + a(pre + "/compare", comparison) + a(pre + "/list", cart) + a(pre + "/saved", w.saved) + a(pre + "/policies", w.legal) + a(pre + "/quote?intent=distributor", w.distributor)}</div></details>${a(pre + "/about", txt("nav-about", about, "导航文字"))}${a(contactHref, L("Contact|联系|Kontakt|Contact|Contacto"))}`}</nav><div class="tools"><button id="find" aria-label="${search}">${icon("search")}</button>${language}<a class="basket" href="${pre}/list" aria-label="${cart}"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.65"><path d="M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 1 1 8 0v4"/></svg><b id="count">0</b></a>${button("nav-quote", request, q, icon("up"), "btn small")}<button id="menu" aria-label="Menu" aria-expanded="false">${icon("menu")}</button></div></div></header>
+ <dialog id="lookup"><form action="${cat}">${icon("search")}<input name="q" type="search" placeholder="${search}" autofocus required><button aria-label="${search}">${arrow}</button><button type="button" id="close" aria-label="Close">${icon("close")}</button></form></dialog>`;
+  const identity = [co.operator, co.city].filter(Boolean).map(e).join(" · ");
+  const legalLine = identity ? `<p class="d61identity">${identity}</p>` : "";
+  const contact = [
+    s.email &&
+      a(
+        "mailto:" + e(s.email),
+        `<span${mark("settings:main:email", "联系邮箱", s.email, "contact")}>${e(s.email)}</span>`,
+      ),
+    s.phone &&
+      a(
+        "tel:" + e(s.phone),
+        `<span${mark("settings:main:phone", "联系电话", s.phone, "contact")}>${e(s.phone)}</span>`,
+      ),
+    s.whatsapp && a("https://wa.me/" + e(s.whatsapp), "WhatsApp ↗"),
+  ]
+    .filter(Boolean)
+    .join("");
+  const accounts = {
+    ...options.visual?.social,
+    links: (options.visual?.social?.links || []).filter((x) => !x.hidden),
+  };
+  const networks = {
+    linkedin:
+      '<rect x="2" y="2" width="20" height="20" rx="3" fill="#0a66c2"/><path fill="white" d="M5 9h3v10H5zM10 9h3v1.4Q14 8.6 16 8.7Q19.4 8.6 19.4 13v6h-3v-5.3Q16.4 11.4 14.8 11.4Q13 11.4 13 13.8V19h-3Z"/><circle cx="6.5" cy="6.3" r="1.7" fill="white"/>',
+    facebook:
+      '<circle cx="12" cy="12" r="11" fill="#1769e1"/><path fill="white" d="M10 23v-9H7v-3h3V9q0-5 5-5h2v3h-1.5Q14 7 14 9v2h3l-.6 3H14v9z"/>',
+    instagram:
+      '<g stroke="#bd286c" stroke-width="2.1" fill="none"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><circle cx="12" cy="12" r="4.5"/></g><circle fill="#bd286c" cx="17.6" cy="6.6" r="1.3"/>',
+    youtube:
+      '<rect x="1" y="4.5" width="22" height="15" rx="4" fill="#e11"/><path fill="white" d="M10 8l6.8 4-6.8 4z"/>',
+  };
+  const profiles = accounts?.links?.length
+    ? `<div class="socialLinks">${accounts.links
+        .map(({ label, url }) => {
+          const glyph =
+            networks[label.toLowerCase()] ||
+            {
+              x: '<path fill="currentColor" d="M2 2h6l5 7 6-7h3l-8 9 9 11h-7l-5-7-6 7H2l8-9Z"/>',
+              whatsapp:
+                '<circle cx="12" cy="12" r="11" fill="#168b4b"/><path stroke="white" stroke-width="4" d="M7 6q0 10 11 11" fill="none"/>',
+            }[label.toLowerCase()] ||
+            '<path d="M5 19L19 5M6 5h13v13" stroke="currentColor" stroke-width="2" fill="none"/>';
+          return `<a target="_blank" rel="noopener noreferrer" href="${e(url)}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24">${typeof glyph === "string" ? glyph : ""}</svg>${e(label)}</a>`;
+        })
+        .join("")}</div>`
+    : "";
+  const footer = (links3) =>
+    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${txt("footer", t("Commercial display solutions", "商用显示解决方案"), "页脚简介")}</p>${legalLine}${accounts?.position !== "bottom" ? profiles : ""}</div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + journals + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(contactHref, contactName) + a(q, request + " ↗") + contact}${co.hours ? `<small>${e(co.hours)}</small>` : ""}</div></div>${links3}${accounts?.position === "bottom" ? profiles : ""}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
+  const kicker = (x) => `<div class="kicker">${e(x)}</div>`;
+  const intro = (h, k = "Dinbye", m = "") =>
+    `<div class="intro">${kicker(k)}<h1${m}>${e(h)}</h1></div>`;
+  const pageHeading = (key, heading) => {
+    const value = text(key, heading);
+    return intro(
+      value,
+      "Dinbye",
+      mark("text:" + code + ":" + key, "页面主标题", value),
+    );
+  };
+  const product = (p) => pre + "/product/" + p.id;
+  const sizeText = (p) =>
+    p.sizes
+      ? p.sizes
+          .split(",")
+          .map((x) => x.trim() + "″")
+          .join(" · ")
+      : l(groups[p.group]);
+  const card = (p) =>
+    a(
+      product(p),
+      `<div class="pic"><img${item("products", p, "image", p.image, "产品主图")} loading="lazy" alt="${e(name(p))}" src="${e(p.image)}"></div><small>${e(l(groups[p.group]))}</small><h3><span${item("products", p, "name", name(p), "产品名称")}>${e(name(p))}</span> ${icon("up")}</h3><p>${e(sizeText(p))}</p>`,
+      "card",
+    );
+  const grid = (arr) =>
+    `<div class="grid">${arr.map((p) => `<div class="item">${card(p)}${ops(p)}</div>`).join("")}</div>`;
+  const paragraphs = (x) =>
+    x
+      .split("\n")
+      .filter(Boolean)
+      .map((y) => `<p>${e(y)}</p>`)
+      .join("");
+  const articles = (arr) =>
+    arr
+      .map((p) =>
+        a(
+          pre + postPath(p),
+          `<img${item("posts", p, "image", p.image, "文章封面")} src="${e(p.image)}" alt="${e(name(p))}"><div>${p.date ? `<time datetime="${p.date}">${p.date}</time>` : ""}<h3${item("posts", p, "name", name(p), "文章标题")}>${e(name(p))}</h3><p${item("posts", p, "text", copy(p), "文章正文 · 首段作为摘要")}>${e(copy(p).split("\n")[0])}</p></div>${arrow}`,
+          "article",
+        ),
+      )
+      .join("");
+  const heading = (x, u, y, k) =>
+    `<div class="row head"><h2>${k ? txt(k, x, "模块标题") : e(x)}</h2>${k ? button(k + "-link", y, u, arrow, "more") : a(u, e(y) + arrow, "more")}</div>`;
+  const frame = (x) => `<div class="wrap section">${x}</div>`;
+  const widget = (row) =>
+    extension(row, {
+      e,
+      txt,
+      text,
+      image,
+      mark,
+      button,
+      pre,
+      arrow,
+      products,
+      posts,
+      news,
+      grid,
+      articles,
+      L,
+      edit: !!options.editFields,
+      code,
+      rich,
+      postLabel,
+      newsLabel,
+    });
+  let body = "",
+    title = "",
+    desc = regionalCopy?.[1] || t(s.subtitle, s.cnSubtitle),
+    status = 200,
+    photo = s.hero,
+    ld = null;
+  const extra3 = pages3({
+    code,
+    pre,
+    v,
+    w,
+    e,
+    s,
+    guard,
+    ready,
+    articles: allPosts,
+    products,
+    rich,
+    frame,
+    intro,
+    path,
+    langName: name,
+    old: zh
+      ? options.privacyCn
+      : code === "en"
+        ? options.privacy
+        : options[code + "Privacy"],
+  });
+  if (standalone) {
+    const local = standalone.words[code],
+      fallback = standalone.words.en;
+    title = titles(standalone, code);
+    const prose = local?.body || fallback.body;
+    desc = prose.split("\n")[0] || title;
+    const field = (k, label, kind, val) =>
+      mark(
+        "standalone:" + standalone.slug + ":" + code + "-" + k,
+        label,
+        val,
+        kind,
+      );
+    body = frame(
+      `<article class="policy customDoc">${intro(title, "Dinbye", field("title", "独立页面标题", "text", title))}<div class="rich"${field("body", "独立页面正文", "rich", prose)}>${rich(prose)}</div></article>`,
+    );
+  } else if (comparisonPage) {
+    const entry = guide.sizing(comparisonPage);
+    title = entry.title;
+    desc = entry.summary;
+    photo = entry.photo;
+    trail = [[resources, res]];
+    body = frame(
+      `<article class="guideArticle">${a(res, "← " + resources)}${intro(title, guide.heading)}${entry.content}</article>`,
+    );
+  } else if (extra3.body) {
+    body = extra3.body;
+    if (path === "/site-map" && livePages.length)
+      body += frame(
+        '<div class="directory">' +
+          livePages
+            .map((p) => a(pre + pagePath(p), e(titles(p, code))))
+            .join("") +
+          "</div>",
+      );
+    title = extra3.title;
+    desc = title + " | Dinbye";
+  } else if (path === "/") {
+    title = regionalCopy
+      ? "Dinbye | " + tr("Interactive Displays") + " & " + tr("Digital Signage")
+      : zh
+        ? "Dinbye | 交互平板与商用显示解决方案"
+        : s.seo;
+    const order = homeLayout(options),
+      liveBlocks = order.filter((x) => !x.hidden),
+      showHero = liveBlocks.some((x) => x.id === "hero");
+    const deck = model(s, options, products),
+      front = deck.slides.find((x) => !x.hidden);
+    const hero = carousel({
+      deck,
+      code,
+      e,
+      arrow,
+      mark,
+      edit: !!options.editFields,
+    });
+    if (front && showHero) {
+      photo = front.image || photo;
+      desc = front.words[code].desc || desc;
+    }
+    body = `${hero || '<section class="hero" hidden></section>'}
+ <section class="wrap homeSection">${heading(t("Product Categories", "产品分类"), cat, t("View all products", "查看全部产品"), "categories")}<div class="tiles">${groupsList
+   .slice(0, 4)
+   .map(([g, v], i) =>
+     a(
+       cat + "/" + g,
+       scene(i, "tile:" + g) +
+         `<h3>${txt("tile:" + g, l(v), "分类卡片标题")} ${icon("up")}</h3>`,
+       "tile",
+     ),
+   )
+   .join("")}</div></section>
+ <section class="wrap homeSection">${heading(t("Featured Products", "精选产品"), cat, all, "featured")}${grid(products.slice(0, order.find((x) => x.id === "featured")?.count || 3))}</section>
+ <section class="wrap section">${heading(postLabel, pre + "/articles", seeAll, "articles")}${articles(posts.slice(0, order.find((x) => x.id === "articles")?.count || 2))}</section>`;
+    const sections = Object.fromEntries(
+      body
+        .split("</section>")
+        .slice(0, 4)
+        .map((x, i) => {
+          const k = ["hero", "categories", "featured", "articles"][i];
+          return [
+            k,
+            x.trim().replace("<section ", `<section data-block="${k}" `) +
+              "</section>",
+          ];
+        }),
+    );
+    sections.industries = `<section data-block="industries" class="wrap homeSection">${heading(solutions, sol, t("Explore solutions", "行业方案"), "industries")}${industryLinks}</section>`;
+    sections.cta = `<section data-block="cta" class="wrap ribbon"><h2>${txt("cta", t("Talk to us", "联系我们"), "联系横幅标题")}</h2>${button("cta-link", request, q, arrow)}</section>`;
+    const banner = zh
+      ? options.bannerCn || options.banner || ""
+      : options[code + "Banner"] || options.banner || "";
+    sections.banner = `<section data-block="banner" class="wrap homeSection banner"${mark("options:main:" + (zh ? "bannerCn" : code === "en" ? "banner" : code + "Banner"), "自定义图文", banner, "rich")}>${rich(banner)}</section>`;
+    sections.news =
+      news.length || options.editFields || opt.preview
+        ? `<section data-block="news" class="wrap section">${heading(newsLabel, pre + "/news", seeAll, "news")}${news.length ? articles(news.slice(0, order.find((x) => x.id === "news")?.count || 3)) : '<p class="x-empty">发布行业新闻后会自动展示。空栏目对访客隐藏。</p>'}</section>`
+        : "";
+    for (const row of order)
+      if (row.id.startsWith("b-") && (!row.hidden || opt.preview))
+        sections[row.id] = widget(row);
+    if (!posts.length && !options.editFields && !opt.preview)
+      sections.articles = "";
+    body = liveBlocks.map(({ id }) => sections[id]).join("");
+    if (!showHero || !hero) body = frame(intro(title)) + body;
+    if (opt.preview)
+      body += Object.keys(sections)
+        .filter((k) => !liveBlocks.some((x) => x.id === k))
+        .map((k) => sections[k].replace("<section ", "<section hidden "))
+        .join("");
+  } else if (path === "/compare" || path === "/list") {
+    title = path === "/list" ? cart : comparison;
+    body = frame(intro(title) + `<div id="basketPage"></div>`);
+  } else if (path === "/downloads") {
+    title = downloads;
+    body = frame(
+      pageHeading("head-downloads", downloads) +
+        (v.catalogCTA ? btn(q + "?intent=catalog", w.catalog) : "") +
+        `<div class="ribbon"><div><h2>${t("Product catalog", "产品目录")}</h2><small>Dinbye · English · PDF</small></div><button class="btn" data-pdf="all">${icon("download")} PDF</button></div>${docs()}<input id="docFilter" placeholder="${search}">${products.map((p) => `<div class="dl"><img src="${e(p.image)}" alt="${e(name(p))}">${a(product(p), e(name(p)))}<button data-pdf="${p.id}">${icon("download")} EN · PDF</button></div>`).join("")}`,
+    );
+  } else if (
+    path === "/products" ||
+    groupsList.some(([g]) => path === "/products/" + g)
+  ) {
+    const term = param("q").trim().toLowerCase(),
+      g = id || "",
+      sz = param("size");
+    const list = products.filter(
+      (p) =>
+        (!g || p.group === g || parentGroup.get(p.group) === g) &&
+        (!sz || p.sizes.split(/,\s*/).includes(sz)) &&
+        (!term ||
+          [p.name, p.cn, p.specs, p.sizes, ...groups[p.group]]
+            .join(" ")
+            .toLowerCase()
+            .includes(term)),
+    );
+    title = g ? l(groups[g]) : label;
+    if (g && !Object.hasOwn(original, g))
+      desc = title + " · " + (list.slice(0, 4).map(name).join(" · ") || label);
+    items = list.map((p) => [name(p), product(p)]);
+    if (g) trail = [[label, cat]];
+    if (parentGroup.get(g))
+      trail.push([
+        l(groups[parentGroup.get(g)]),
+        cat + "/" + parentGroup.get(g),
+      ]);
+    const sizes = [
+      ...new Set(
+        products.flatMap((p) => p.sizes.split(/,\s*/)).filter(Boolean),
+      ),
+    ].sort((a, b) => a - b);
+    body = frame(
+      pageHeading("head-products" + (g ? ":" + g : ""), title) +
+        `<div class="tabs">${a(cat, all, g ? "" : "sel") + groupsList.map(([k, v]) => a(cat + "/" + k, e(l(v)), k === g ? "sel" : "")).join("")}</div>
+ ${
+   g && groupsList.some(([k]) => parentGroup.get(k) === g)
+     ? '<div class="tabs">' +
+       groupsList
+         .filter(([k]) => parentGroup.get(k) === g)
+         .map(([k, v]) => a(cat + "/" + k, e(l(v))))
+         .join("") +
+       "</div>"
+     : ""
+ }<form class="filter"><input name="q" placeholder="${search}" value="${e(param("q"))}"><select name="size" aria-label="Size"><option value="">${t("All sizes", "所有尺寸")}</option>${sizes.map((x) => `<option value="${e(x)}" ${sz === x ? "selected" : ""}>${e(x)}″</option>`).join("")}</select><button class="btn">${icon("search")}</button>${a(cat + (g ? "/" + g : ""), t("Reset", "重置"))}</form><p>${list.length} ${t("results", "条结果")}</p>` +
+        grid(list) +
+        (g && !term && !sz
+          ? (guide.criteria(g) ? guide.answer(...guide.criteria(g)) : "") +
+            guide.catalogTable(g, list) +
+            guide.links(g)
+          : ""),
+    );
+  } else if (products.some((p) => path === "/product/" + p.id)) {
+    const p = products.find((p) => p.id === id),
+      isE = id === "e-series",
+      sizes = p.sizes.split(/,\s*/).filter(Boolean),
+      selected = sizes.includes(param("size")) ? param("size") : sizes[0] || "";
+    title = name(p);
+    desc = copy(p);
+    photo = p.image;
+    record = p;
+    group = l(groups[p.group]);
+    trail = [
+      [label, cat],
+      ...(parentGroup.get(p.group)
+        ? [
+            [
+              l(groups[parentGroup.get(p.group)]),
+              cat + "/" + parentGroup.get(p.group),
+            ],
+          ]
+        : []),
+      [group, cat + "/" + p.group],
+    ];
+    const list = [
+      p.image,
+      ...(p.gallery || []),
+      ...(isE
+        ? selected === "110"
+          ? ["/img/sp10.webp", "/img/sp11.webp"]
+          : ["/img/sp20.webp", "/img/sp21.webp"]
+        : []),
+    ];
+    const row = (key, v) => `<tr><th>${e(key)}</th><td>${e(v)}</td></tr>`;
+    const data = p.specs
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [en, cn, val] = line.split("|");
+        return row(
+          t(en, cn || en),
+          val === "Wireless"
+            ? L("Wireless|无线|Drahtlos|Sans fil|Inalámbrico")
+            : val || cn,
+        );
+      })
+      .join("");
+    const spec = variants.find((x) => x[0] === +selected);
+    let extra = "";
+    if (isE && spec) {
+      const [n, area, w, d, h, v, kg, gw, pack, depth] = spec;
+      extra = `<h3>${n}″ · ${t("Installation & power", "安装与功耗")}</h3><table>${[
+        ["Active area", "显示区域", area + " mm"],
+        ["Brightness", "亮度", (n === 110 ? "350–450" : "300–350") + " cd/m²"],
+        ["Max. power", "整机功耗", "≤" + w + " W"],
+        ["OPS power", "OPS 功耗", n === 110 ? "≤120 W" : "≤110 W"],
+        ["Standard (W × D × H)", "标准款（宽 × 深 × 高）", d + " mm"],
+        ["With camera", "摄像头款", d.replace(/\d+$/, h) + " mm"],
+        [
+          "VESA (H × V)",
+          "安装孔距（横 × 纵）",
+          v + " × " + (n === 110 ? 700 : 400) + " mm",
+        ],
+        ["Bracket depth", "支架厚度", depth + " mm"],
+        ["Net / gross", "净重 / 毛重", kg + " / " + gw + " kg"],
+        ["Packed dimensions", "包装尺寸", pack + " mm"],
+      ]
+        .map(([x, y, v]) => row(t(x, y), v))
+        .join("")}</table>`;
+    }
+    body =
+      frame(`<div class="crumb">${a(cat, label)} / ${a(cat + "/" + p.group, e(l(groups[p.group])))} / ${e(title)}</div><div class="split"><div><div class="pic"><img${item("products", p, "image", p.image, "产品主图")} id="mainpic" src="${e(p.image)}" alt="${e(title)}"></div>${list.length > 1 ? `<div class="thumbs">${list.map((x, i) => `<button data-src="${e(x)}"><img src="${e(x)}" alt="${i + 1}"></button>`).join("")}</div>` : ""}</div>
+ <div>${kicker(l(groups[p.group]))}<h1${item("products", p, "name", title, "产品名称")}>${e(title)}</h1><div class="rich"${item("products", p, "text", desc, "产品介绍")}>${rich(desc)}</div><div class="tabs">${sizes.map((x) => a(product(p) + "?size=" + encodeURIComponent(x), e(x) + "″", selected === x ? "sel" : "")).join("")}</div>${btn(q + "?id=" + id + "&amp;size=" + encodeURIComponent(selected), request)} <button class="print more">${icon("download")} ${t("Print / Save PDF", "打印或存为 PDF")}</button></div></div>
+ <div class="choiceRow">${a(q + "?intent=sample&amp;id=" + id + "&amp;size=" + encodeURIComponent(selected), w.sample)} ${a(q + "?intent=meeting&amp;id=" + id + "&amp;size=" + encodeURIComponent(selected), w.meeting)}</div><div class="configBar">${ops(p, selected)}<button class="doc" data-pdf="${p.id}">${icon("download")} EN · PDF</button>${docs(p.id)}</div>
+ ${p.video ? `<div class="external" data-video="${e(p.video)}"><button data-options>${w.video} · ${e(new URL(p.video).hostname)}</button></div>` : ""}
+ ${productNotes(p, zh, L, rich)}
+ ${!data && !extra ? `<div class="d61note">${L("Send the model and mounting or connection details so we can check compatibility.|请提供配套型号与安装或连接要求，方便核对适配性。|Bitte Modell und Anschlussart angeben.|Indiquez le modèle et les connexions.|Indique el modelo y la conexión.")} ${a(q + "?id=" + p.id, request + " ↗")}</div>` : `<div class="spec" id="specs"><h2>${t("Specifications", "产品规格")}</h2>${extra}<table>${data || row(label, title)}</table><p>${t("Images are illustrative. Confirm options and mounting dimensions before ordering.", "图片仅供参考，订购前请确认选配项和安装尺寸。")}</p></div>`}
+ ${
+   p.faq
+     ? `<div class="faq"><h2>${t("Frequently asked questions", "常见问题")}</h2>${p.faq
+         .split("\n")
+         .filter((x) => x.includes("|"))
+         .map((x) => {
+           const [ask, answer, cn, ans] = x.split("|");
+           return `<details><summary>${e(zh && cn ? cn : ask)} ＋</summary><p>${e(zh && ans ? ans : answer)}</p></details>`;
+         })
+         .join("")}</div>`
+     : ""
+ }
+ ${isE ? guide.matrix(sizes) + `<p class="sizeNote">${L("Check availability of the 85″ model before ordering. The 85″ and 86″ units share casing dimensions but differ in active area and net weight.|订购前请确认 85 英寸供货情况。85 与 86 英寸的外形尺寸相同，显示区域和净重不同。|Verfügbarkeit des 85″-Modells prüfen. 85″ und 86″ haben gleiche Außenmaße, aber unterschiedliche Bildflächen und Nettogewichte.|Vérifiez la disponibilité du 85″. Les 85″ et 86″ ont les mêmes dimensions extérieures mais diffèrent par la surface active et le poids net.|Confirme la disponibilidad de 85″. Los modelos de 85″ y 86″ tienen iguales dimensiones exteriores pero distinta superficie activa y peso neto.")}</p>` : ""}
+ ${guide.links(p.group)}
+ <div class="related">${heading(t("More products", "更多产品"), cat, all)}${grid(
+   products
+     .filter((x) => x.id !== id)
+     .sort((a, b) => Number(b.group === p.group) - Number(a.group === p.group))
+     .slice(0, 3),
+ )}</div>`);
+  } else if (path === "/solutions") {
+    title = solutions;
+    items = uses.map(([h, , , slug]) => [h, sol + "/" + slug]);
+    body = frame(
+      pageHeading("head-solutions", title) +
+        uses
+          .map(
+            ([h, d, g, slug, n], i) =>
+              `<div class="split use" id="use${i}">${scene(n, "use:" + slug)}<div><h2>${txt("use:" + slug, h, "行业名称")}</h2><p>${txt("usebody:" + slug, d, "行业介绍")}</p>${button("solution:" + slug, t("Project planning", "方案详情"), sol + "/" + slug, arrow)}</div></div>`,
+          )
+          .join(""),
+    );
+  } else if (uses.some((x) => path === "/solutions/" + x[3])) {
+    const [h, d, g, , n] = uses.find((x) => x[3] === id);
+    title = h;
+    trail = [[solutions, sol]];
+    desc = d;
+    body = frame(
+      `<div class="split use">${scene(n, "use:" + id)}<div>${intro(h, solutions, mark("text:" + code + ":use:" + id, "行业名称", h))}<p>${txt("usebody:" + id, d, "行业介绍")}</p><p>${t("Please confirm the mounting position, viewing distance and power supply with your installer.", "请与安装方核实安装位置、观看距离和供电情况。")}</p>${btn(q, request)}</div></div>${heading(label, cat + "/" + g, l(groups[g]))}${grid(products.filter((x) => x.group === g).slice(0, 3))}${guide.links(g)}${industryLinks}`,
+    );
+  } else if (path === "/contact") {
+    title = contactName;
+    desc =
+      (zh ? co.introZh : co.intro) ||
+      L(
+        "Tell us where your display will be installed, how it will be used and how many units you need.|告诉我们安装地点、使用场景和预计数量。|Nennen Sie Montageort, Anwendung und Stückzahl.|Précisez le lieu de pose, l’usage et la quantité.|Indique ubicación, uso y cantidad.",
+      );
+    const card = (url, h, txt) =>
+      a(url, `<b>${h} ↗</b><span>${txt}</span>`, "d61card");
+    const extraInfo = [
+      [L("Office|办公地址|Büro|Bureau|Oficina"), co.office],
+      [L("Business hours|工作时间|Geschäftszeiten|Horaires|Horario"), co.hours],
+      [L("Regions served|服务区域|Regionen|Régions|Regiones"), co.region],
+      [L("Languages|服务语言|Sprachen|Langues|Idiomas"), co.languages],
+      [
+        L(
+          "Response time|回复时间|Antwortzeit|Délai de réponse|Plazo de respuesta",
+        ),
+        co.reply,
+      ],
+    ].filter((x) => x[1]);
+    body =
+      frame(`<div class="d61contact"><div>${intro(title)}${legalLine}<p>${e(desc)}</p><div class="contacts">${contact}</div>${co.support ? a("mailto:" + e(co.support), e(co.support)) : ""}${profiles}
+ ${extraInfo.length ? "<dl>" + extraInfo.map(([k, v]) => "<dt>" + k + "</dt><dd>" + e(v) + "</dd>").join("") + "</dl>" : ""}</div>
+ <div>${card(q, request, L("Model, quantity and destination|型号、数量和交货地|Modell, Menge und Ziel|Modèle, quantité et destination|Modelo, cantidad y destino"))}${card(q + "?intent=sample", w.sample, L("Check a configuration|确认样机配置|Konfiguration prüfen|Vérifier une configuration|Confirmar configuración"))}${card(q + "?intent=distributor", w.distributor, L("Discuss your market|洽谈市场合作|Markt besprechen|Parler de votre marché|Hablar del mercado"))}${card(q + "?intent=support", w.support, L("Model and service request|产品型号与售后需求|Modell und Serviceanfrage|Modèle et assistance|Modelo y asistencia"))}</div></div>`);
+  } else if (path === "/about") {
+    title = text("about", about + " Dinbye");
+    desc = regionalCopy?.[2] || t(s.about, s.cnAbout);
+    body = frame(
+      `<div class="split use">${scene(0, "about")}<div>${intro(title, "Dinbye", mark("text:" + code + ":about", "关于页面标题", title))}<div${mark(zh ? "settings:main:cnAbout" : code === "en" ? "settings:main:about" : "options:main:" + code + "About", "品牌介绍", desc, "paragraph")}>${paragraphs(desc)}</div>${legalLine}<div class="directory">${extra3.company}</div>${["company", "address", "oem", "certs", "warranty"].map((k) => (options[k] ? `<div${mark("options:main:" + k, "公司资料", options[k], "rich")}>${rich(options[k])}</div>` : "")).join("")}${button("about-link", request, q, arrow)} ${a(contactHref, contactName + " ↗", "more")}</div></div>${aboutCards(co, v, code, pre, e, L)}${displays62(options.work62, zh, L, e)}`,
+    );
+  } else if (path === "/news" || path === "/articles") {
+    const press = path === "/news",
+      rows = press ? news : posts;
+    title = press ? newsLabel : postLabel;
+    desc = press
+      ? L(
+          "News and developments in commercial display technology.|商用显示技术与行业动态。|Aktuelles zur Displaytechnologie.|Actualités des technologies d’affichage.|Actualidad de la tecnología de pantallas.",
+        )
+      : L(
+          "Practical articles on choosing and installing displays.|商用显示产品选型与安装文章。|Artikel zur Auswahl und Montage von Displays.|Conseils de sélection et installation des écrans.|Artículos de selección e instalación de pantallas.",
+        );
+    items = rows.map((x) => [name(x), pre + postPath(x)]);
+    body = frame(
+      pageHeading("head-" + path.slice(1), title) +
+        `<div class="tabs">${showStories ? a(pre + "/articles", postLabel, press ? "" : "sel") : ""}${showNews ? a(pre + "/news", newsLabel, press ? "sel" : "") : ""}${a(res, t("Display Guides", "选型指南"))}</div>` +
+        (rows.length
+          ? articles(rows)
+          : `<p class="x-empty">${L("No posts yet.|暂无内容|Noch keine Beiträge.|Pas encore de publications.|Aún no hay publicaciones.")}</p>`),
+    );
+  } else if (path === "/resources") {
+    title = resources;
+    items = [
+      ...guide.directory,
+      ...posts.map((p) => [name(p), res + "/" + p.id]),
+    ];
+    body = frame(
+      pageHeading("head-resources", title) +
+        guide.links() +
+        articles(posts) +
+        `<div class="use">${btn(cat, t("Find printable product sheets", "查看可打印产品规格"))}</div>`,
+    );
+  } else if (allPosts.some((p) => path === postPath(p))) {
+    const p = allPosts.find((x) => path === postPath(x)),
+      isNews = p.channel === "news",
+      back = isNews ? newsLabel : postLabel,
+      backlink = pre + (isNews ? "/news" : "/articles");
+    record = p;
+    trail = [[back, backlink]];
+    title = name(p);
+    desc = copy(p);
+    photo = p.image;
+    body = frame(
+      `<article>${a(backlink, "← " + back)}${intro(title, "Dinbye", item("posts", p, "name", title, "文章标题"))}<div class="byline">${[p.author, p.topic].filter(Boolean).map(e).join(" · ")} ${p.updated ? e(L("Updated|更新于|Aktualisiert|Mis à jour|Actualizado")) + " " + e(p.updated) : ""} ${p.date ? `<time datetime="${p.date}">${p.date}</time>` : ""}${p.source ? `<a rel="noopener noreferrer" target="_blank" href="${e(p.source)}">${L("Source|信息来源|Quelle|Source|Fuente")} ↗</a>` : ""}</div><div class="pic"><img${item("posts", p, "image", photo, "文章封面")} src="${e(photo)}" alt="${e(title)}"></div><div${item("posts", p, "text", desc, "文章正文")}>${articleText(desc, rich, e, L)}</div>${guide.links(id === "shopfront" ? "window" : ["plan-a-room", "meeting-room-rfq", "delivery-access"].includes(id) ? "panels" : "")}${btn(q, request)}<div class="directory">${products
+        .filter(
+          (x) =>
+            (p.relatedIds || "").split(/[, ]+/).includes(x.id) ||
+            [x.id, x.name.split(" ")[0]].some(
+              (term) =>
+                term.length > 2 &&
+                p.text.toLowerCase().includes(term.toLowerCase()),
+            ),
+        )
+        .slice(0, 4)
+        .map((x) => a(product(x), e(name(x))))
+        .join("")}</div></article>${relatedPosts(allPosts, p, articles, L)}`,
+    );
+  } else if (path === "/quote") {
+    title = request;
+    const field = (k, n, type = "text", required = true, value = "") =>
+      `<label>${n}${required ? " *" : ""}<input name="${k}" type="${type}" maxlength="150" ${required ? "required" : ""} value="${e(value)}"></label>`;
+    body =
+      frame(`<div class="split quote"><div>${pageHeading("head-quote", title)}<p>${txt("quote-intro", t("Tell us about the space, screen size and quantity. We’ll help you narrow down the options.", "请告诉我们应用场景、屏幕尺寸与数量，我们将协助您选型。"), "询价说明")}</p><div class="contacts">${contact}</div></div><form id="quote">
+ ${field("name", t("Full name", "姓名"))}${field("email", t("Work email", "工作邮箱"), "email")}${field("company", t("Company", "公司"), "text", false)}${field("country", t("Country / region", "国家或地区"), "text", false)}
+ <label class="span">${zh ? "需求类型" : request}<select name="intent">${["quote", "sample", "meeting", "distributor", "catalog", "support"].map((k) => `<option value="${k}" ${param("intent") === k ? "selected" : ""}>${w[k]}</option>`).join("")}</select></label><label class="span" id="timeField" hidden>${w.schedule}<input name="schedule" maxlength="120"></label>
+ <label class="span">${label}<select name="product"><option value="">${t("Help me choose", "需要选型建议")}</option>${products.map((p) => `<option ${p.id === param("id") ? "selected" : ""} data-image="${e(p.image)}" data-sizes="${e(p.sizes)}" value="${e(p.name)}">${e(name(p))}</option>`).join("")}</select></label>
+ <div class="span" id="d61selection" hidden></div><datalist id="d61sizes"></datalist>
+ ${field("size", t("Size (inches)", "尺寸（英寸）"), "text", false, param("size"))}${field("quantity", t("Quantity", "数量"), "number", false)}
+ <label class="span">${t("Project details", "需求说明")} *<textarea required name="message" maxlength="4000" rows="5"></textarea></label>
+ ${options.hideAttachment ? "" : ` <label class="span">${t("Attachment", "附件")} · PDF, PNG, JPG (≤ ${r2 ? "5 MB" : "800 KB"})<input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg"></label>`}
+ ${guard}<input hidden name="website" tabindex="-1" autocomplete="off"><input type="hidden" name="consent" value="on"><small class="span">${w.purpose} ${a(pre + "/privacy", w.privacy)}</small>${options.mail ? `<label class="span check"><input type="checkbox" name="marketing">${w.newsletter}</label>` : ""}<button class="btn span" ${ready ? "" : "disabled"}>${t("Send request", "提交询盘")} ${arrow}</button><div class="span" role="status">${ready ? "" : t("Preview only. Inquiry storage is not connected.", "当前为预览，尚未连接询盘数据库。")}</div></form></div>`);
+  } else {
+    title = t("Page not found", "页面不存在");
+    status = 404;
+    body = frame(intro(title, "404") + btn(home, t("Home", "返回首页")));
+  }
+  const addons =
+    options.visual?.layouts?.[path] ||
+    (options.editFields ? [{ type: "main" }] : null);
+  if (path !== "/" && status === 200 && addons)
+    body = addons
+      .filter((x) => !x.hidden)
+      .map((row) =>
+        row.type === "main"
+          ? `<div data-block="main">${body}</div>`
+          : widget(row),
+      )
+      .join("");
+  const canonical = origin + actual(pre + path, options);
+  const translations = variantsFor(path, options, record);
+  const indexable =
+    status === 200 &&
+    !options.preview &&
+    (path !== "/news" || showNews) &&
+    (path !== "/articles" || showStories) &&
+    translations.some((x) => x.code === code) &&
+    !param("q") &&
+    !(param("size") && (path === "/products" || path.startsWith("/products/")));
+  if (meta.answer && status === 200)
+    body += frame(
+      guide.answer(
+        meta.question ||
+          L("At a glance|要点速览|Auf einen Blick|En bref|En resumen"),
+        meta.answer,
+      ),
+    );
+  const { docTitle, summary } = metadata({
+    code,
+    path,
+    record,
+    group,
+    desc,
+    title,
+    meta,
+    guide,
+    t,
+    extra3,
+  });
+  const chat = ready
+    ? `<button id="bubble" aria-label="${t("Talk to us", "联系我们")}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11a9 9 0 0 1-12 8.5L3 21l1.6-5.1A9 9 0 1 1 21 11Z"/><path d="M8 10h8m-8 4h5"/></svg></button><div id="chat" hidden><div class="row"><h3>Dinbye</h3><button id="endchat">×</button></div><b>${t("How can we help?", "有什么可以帮您？")}</b><small>${t("Include your email if you need a reply after leaving.", "离开后需要回复请留下邮箱。")}</small><div id="transcript"></div><form id="chatSend"><textarea rows="2" required maxlength="1500"></textarea><div id="verifyChat"></div><div class="row">${a(pre + "/privacy", privacy)}<button class="btn small">${t("Send", "发送")}</button></div></form></div>`
+    : "";
+  const misc = `<div id="floating" hidden></div><div id="feedback" role="status" hidden></div>${chat}<script type="application/json" id="config">${JSON.stringify(configData).replaceAll("<", "\\u003c")}</script><script defer src="/preferences.js"></script><script defer src="/buyer.js"></script>${siteKey ? '<script defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>' : ""}`;
+  const hreflang = indexable
+    ? alternates(translations)
+        .map(
+          ([k, href]) =>
+            `<link rel="alternate" hreflang="${k}" href="${e(origin + href)}">`,
+        )
+        .join("")
+    : "";
+  const style = `<link rel="stylesheet" href="/v2.css"><style>:root{--orange:${options.accent};--cols:${options.columns};--round:${options.radius}px}</style>`;
+
+  if (indexable)
+    ld = graph({
+      canonical,
+      origin,
+      lang,
+      home,
+      s,
+      options,
+      title,
+      summary,
+      photo,
+      path,
+      record,
+      group,
+      t,
+      trail,
+      items,
+    });
+  const result = {
+    status,
+    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}<meta property="og:type" content="${path.startsWith("/news/") || path.startsWith("/guides/") || path.startsWith("/resources/") ? "article" : "website"}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><script src="/site.js" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${nav}<main>${body}</main>${footer(extra3.footer)}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
+  };
+  if (Object.keys(options.seoPages).length)
+    result.html = result.html.replace(
+      /(<a href=")(\/[a-z0-9/-]+)(?=[?#"])/g,
+      (_, start, key) => start + actual(key, options),
+    );
+  if (options.editFields)
+    result.html = result.html.replace(
+      /<script\b[^>]*>[\s\S]*?<\/script>/gi,
+      "",
+    );
+  return result;
+}
