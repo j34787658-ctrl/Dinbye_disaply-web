@@ -32,8 +32,9 @@ try {
   ]);
   const pass = String(log[0]).match(/[0-9a-f-]{36}/)[0];
   await call("/api/state", undefined, 401);
-  await call("/api/login", { password: "wrong" }, 401);
-  await call("/api/login", { password: pass });
+  await call("/dingbaiyiD5214/login", { password: "wrong" }, 401);
+  await call("/dingbaiyiD5214/login", { password: pass });
+  await call("/api/reauth", { password: pass });
   const state = async () => await (await call("/api/state")).json();
   const data = await state();
   assert.equal(data.products.length, 53);
@@ -67,7 +68,8 @@ try {
   assert.equal(await (await call(link)).text(), pdf);
   await call("/api/logout", {});
   await call(link, undefined, 401);
-  await call("/api/login", { password: pass });
+  await call("/dingbaiyiD5214/login", { password: pass });
+  await call("/api/reauth", { password: pass });
   await call("/api/lead", { id, remove: true });
   await call(link, undefined, 404);
   console.log(

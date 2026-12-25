@@ -69,8 +69,9 @@ try {
       process.env.DINBYE_V31_DIR ||
       process.cwd(),
   );
-  await call("/api/login", { password: previous });
+  await call(process.env.DINBYE_PREVIOUS_DIR||process.env.DINBYE_V31_DIR?"/api/login":"/dingbaiyiD5214/login", { password: previous });
   const old = await state();
+  if (old.features.stepUp) await call("/api/reauth", { password: previous });
   const bytes = readFileSync("public/img/pic17.webp");
   const file = new FormData();
   file.append("file", new Blob([bytes]), "test.webp");
@@ -102,10 +103,26 @@ try {
   await stop();
   const current = await start(process.cwd());
   await call("/api/visual", undefined, 401);
-  await call("/api/login", { password: current });
+  await call("/dingbaiyiD5214/login", { password: current });
+  await call("/api/reauth", { password: current });
   const init = await visual(),
     after = await state();
-  for (const key of ["products", "posts", "settings", "options", "leads"])
+  // Only product 0 was saved to D1. The remaining seed records inherit the updated copy and wireless terminology.
+  const { products: defaults } = await import("../src/catalog.js");
+  assert.deepEqual(
+    after.products,
+    original.products.map((p, i) => {
+      if (i === 0) return p;
+      const seed = defaults.find((d) => d.id === p.id);
+      return {
+        ...p,
+        text: seed.text,
+        zh: seed.zh,
+        specs: p.specs.replaceAll("Wireless / 无线", "Wireless"),
+      };
+    }),
+  );
+  for (const key of ["posts", "settings", "options", "leads"])
     assert.deepEqual(after[key], original[key], key);
   const keep = async () => {
     const now = await state();
@@ -160,14 +177,15 @@ try {
   );
   assert.doesNotMatch(await home(), /V4 public|V4 product|data-v=/);
   await call("/api/logout", {});
-  await call("/api/login", { password: editor });
+  await call("/dingbaiyiD5214/login", { password: editor });
   assert.equal((await visual()).saved, null);
   await call("/api/logout", {});
-  await call("/api/login", { password: sales });
+  await call("/dingbaiyiD5214/login", { password: sales });
   await call("/api/visual", undefined, 403);
   await call("/api/visual-access", undefined, 403);
   await call("/api/logout", {});
-  await call("/api/login", { password: current });
+  await call("/dingbaiyiD5214/login", { password: current });
+  await call("/api/reauth", { password: current });
   await action("publish");
   await action("publish", 409);
   const published = await visual();
@@ -207,8 +225,8 @@ try {
   console.log(
     "OK · " +
       (process.env.DINBYE_PREVIOUS_DIR || process.env.DINBYE_V31_DIR
-        ? "previous → V5.2"
-        : "V5.2") +
+        ? "previous → V6.3"
+        : "V6") +
       " content, uploads, inquiry, attachment, URL rules, roles, drafts, publish, conflict, legacy settings, slides and recovery",
   );
 } finally {

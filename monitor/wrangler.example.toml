@@ -1,0 +1,17 @@
+name = "dinbye-security-monitor"
+main = "main.js"
+compatibility_date = "2026-05-01"
+workers_dev = true
+preview_urls = false
+[triggers]
+crons = ["* * * * *"]
+[vars]
+SITE_ORIGIN = "https://www.dinbyedisplay.com"
+SECURITY_ALERT = "1"
+BACKUP_ALERT = "0"
+# Configure MAIL_FROM, SECURITY_TO, RESEND_API_KEY, WECOM_WEBHOOK and
+# CF_ALERT_SECRET as Worker secrets, independently of Pages.
+[[d1_databases]]
+binding = "DB"
+database_name = "REPLACE_WITH_EXISTING_DATABASE_NAME"
+database_id = "REPLACE_WITH_EXISTING_DATABASE_ID"

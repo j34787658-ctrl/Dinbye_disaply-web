@@ -183,7 +183,7 @@ function shop() {
     .map((p) => `<option value="${esc(p)}">${esc(pageTitle(p))}</option>`)
     .join("");
   $("#app").innerHTML =
-    `<header><div class="brandArea"><a class="square" href="/admin" title="返回后台">${icon("back")}</a><img src="/mark.svg" width="29" alt=""><strong>Dinbye</strong><span id="indicator"></span></div>
+    `<header><div class="brandArea"><a class="square" href="${root63}" title="返回后台">${icon("back")}</a><img src="/mark.svg" width="29" alt=""><strong>Dinbye</strong><span id="indicator"></span></div>
  <div class="picker"><select id="page" aria-label="编辑页面">${n}</select><select id="lang" aria-label="编辑语言">${options(langs, lang)}</select></div>
  <div class="commands">${tool("undo", "撤销 Ctrl+Z", "undo")}${tool("redo", "重做 Ctrl+Y", "redo")}<button id="resume" hidden>草稿</button><button id="preview">${icon("eye")}预览</button><button id="draft" class="border">保存草稿</button><button id="publish" class="primary">发布修改</button></div></header>
  <div class="work"><main><div class="strip"><span id="path"></span><div class="devices">${tool("desktop", "桌面", "desktop")}${tool("tablet", "平板", "tablet")}${tool("phone", "手机", "phone")}</div><a target="_blank" rel="noopener" id="online">查看线上页面 ${icon("out")}</a></div>
@@ -1023,7 +1023,7 @@ function keys(ev) {
   else travel(undo, redo);
 }
 window.addEventListener("beforeunload", (ev) => {
-  if (dirty) {
+  if (dirty && !window.dinbyeExpired) {
     ev.preventDefault();
     ev.returnValue = "";
   }
@@ -1049,7 +1049,7 @@ document.addEventListener("keydown", keys);
 })().catch(
   (err) =>
     ($("#app").innerHTML =
-      `<div class="loading"><h2>无法打开编辑器</h2><p>${esc(err.message)}</p><a class="primary" href="/admin">返回后台登录</a></div>`),
+      `<div class="loading"><h2>无法打开编辑器</h2><p>${esc(err.message)}</p><a class="primary" href="${root63}">返回后台登录</a></div>`),
 );
 
 const coreLabels = {
@@ -1299,6 +1299,11 @@ function socialDialog() {
     "X",
     "TikTok",
     "Pinterest",
+    "Vimeo",
+    "WeChat",
+    "Telegram",
+    "Threads",
+    "Line",
     "WhatsApp",
   ];
   const rows = current.links.length
@@ -1318,7 +1323,7 @@ function socialDialog() {
         (o, i) => `<div class="socialRow">
  <label>平台名称<input type="text" list="platforms" maxlength="40" data-network value="${esc(o.label)}" placeholder="自定义名称"></label>
  <label>主页网址<input type="url" maxlength="900" data-url value="${esc(o.url)}" placeholder="${o.label === "Facebook" ? "https://www.facebook.com/…" : o.label === "LinkedIn" ? "https://www.linkedin.com/company/…" : "https://…"}"></label>
- <div><button data-lift aria-label="上移" title="上移" ${i ? "" : "disabled"}>↑</button><button data-remove aria-label="删除" title="删除">${icon("bin")}</button></div></div>`,
+ <div><button data-hide type="button">${o.hidden ? "显示" : "隐藏"}</button><button data-lift aria-label="上移" title="上移" ${i ? "" : "disabled"}>↑</button><button data-remove aria-label="删除" title="删除">${icon("bin")}</button></div></div>`,
       )
       .join("");
     all(".socialRow").forEach((r, i) => {
@@ -1326,6 +1331,10 @@ function socialDialog() {
         url = r.querySelector("[data-url]");
       name.oninput = () => (rows[i].label = name.value);
       url.oninput = () => (rows[i].url = url.value);
+      r.querySelector("[data-hide]").onclick = () => {
+        rows[i].hidden = !rows[i].hidden;
+        show();
+      };
       r.querySelector("[data-remove]").onclick = () => {
         rows.splice(i, 1);
         show();
@@ -1373,7 +1382,11 @@ function socialDialog() {
         );
       if (links.some((x) => x.url === parsed.href))
         return invalid("这条链接已添加，请删除重复项。");
-      links.push({ label, url: parsed.href });
+      links.push({
+        label,
+        url: parsed.href,
+        ...(item.hidden ? { hidden: true } : {}),
+      });
     }
     const position = $("#socialPos").value;
     change(() => (design.visual.social = { position, links }));

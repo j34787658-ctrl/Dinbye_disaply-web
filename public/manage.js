@@ -24,6 +24,7 @@ const stage = {
 };
 const pages = {
   home: "工作概览",
+  monitor: "安全监控中心",
   products: "产品管理",
   posts: "文章管理",
   news: "行业新闻",
@@ -58,9 +59,17 @@ async function api(url, data) {
             : { "Content-Type": "application/json" },
       }
     : {};
-  const res = await fetch("/api/" + url, opt),
+  const res = await fetch(
+      url === "login" ? root63 + "/login" : "/api/" + url,
+      opt,
+    ),
     v = await res.json();
+  if (res.status === 428 && v.step) {
+    await stepDialog(v.otp);
+    return api(url, data);
+  }
   if (!res.ok) {
+    if (url === "login") window.turnstile?.reset();
     if (res.status === 401 && url !== "login") login();
     throw Error(v.error || "请求失败");
   }
@@ -90,9 +99,11 @@ function login(msg = "") {
   offset = 0;
   tab = "home";
   editor.close();
-  panel.innerHTML = `<div class="login"><form id="login" class="box">${logo}<h2>百壹独立站</h2><p>登录 Dinbye 网站管理后台</p><label>管理密码<input type="password" name="password" autocomplete="current-password" required autofocus></label><label>动态验证码（启用后填写）<input name="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button class="btn">登录后台 →</button><small>${e(msg)}</small><a href="/">← 返回网站</a></form></div>`;
+  panel.innerHTML = `<div class="login"><form id="login" class="box">${logo}<h2>登录管理后台</h2><p>百壹独立站 · 仅限授权人员访问</p><label>管理密码<input type="password" name="password" autocomplete="current-password" required autofocus></label><label>动态验证码（启用后填写）<input name="otp" autocomplete="one-time-code" inputmode="numeric" maxlength="6"></label><button class="btn">登录后台 →</button><small>${e(msg)}</small><a href="/">← 返回网站</a></form></div>`;
+  loginCheck();
   $("#login").onsubmit = guard(async (ev) => {
     await api("login", {
+      proof: new FormData(ev.target).get("cf-turnstile-response"),
       password: ev.target.password.value,
       otp: ev.target.elements.otp.value,
     });
@@ -101,6 +112,7 @@ function login(msg = "") {
 }
 async function load() {
   db = await api("state?offset=" + offset);
+  window.armDinbye?.();
   db.news = db.posts.filter((p) => p.channel === "news");
   db.posts = db.posts.filter((p) => p.channel !== "news");
   for (const rows of [db.posts, db.news])
@@ -137,7 +149,7 @@ function home() {
     new Date(Date.now() - (6 - i) * 86400000).toISOString().slice(0, 10),
   );
   const v = dates.map((d) => db.views.find((x) => x.day === d)?.n || 0);
-  return `<div class="metrics">${tiles.map(([x, n], i) => `<div class="box"><small>${x}${ico([1, 3, 3, 0][i])}</small><strong>${n}</strong></div>`).join("")}</div>
+  return `${db.role === "admin" ? '<div class="box row d62entry"><div><b>上线工作台</b><small>公司信息、工厂与证书、配件、政策、邮箱和自动重试</small></div><button class="btn" data-go="workbench">进入工作台 →</button></div>' : ""}<div class="metrics">${tiles.map(([x, n], i) => `<div class="box"><small>${x}${ico([1, 3, 3, 0][i])}</small><strong>${n}</strong></div>`).join("")}</div>
  <div class="overview"><div class="box"><div class="row"><h3>近 7 天浏览量</h3><small>UTC · 含重复浏览</small></div><div class="chart">${dates.map((d, i) => `<div>${v[i]}<i style="height:${Math.max(2, (100 * v[i]) / Math.max(1, ...v))}px"></i>${d.slice(5)}</div>`).join("")}</div></div>
  <div class="box"><h3>服务连接</h3>${[
    ["D1 数据库", true],
@@ -160,15 +172,15 @@ function list() {
   const journal = tab === "news" || tab === "posts",
     section = tab === "news" ? "行业新闻" : "文章",
     base = tab === "news" ? "/news" : "/articles";
-  return `${journal ? `<div class="box journalHead"><div><h3>${section} · ${items.filter((p) => p.active).length} 篇已发布</h3><small>置顶优先，其次按发布日期倒序，再按排序数字升序。取消「立即发布」即可下架。</small></div><a href="${base}" target="_blank">查看栏目 ↗</a></div>` : ""}<div class="box"><div class="actions"><input id="search" placeholder="搜索${leads ? "本页客户、邮箱或产品" : "名称或短网址"}">${
+  return `${journal ? `<div class="box journalHead"><div><h3>${section} · ${items.filter((p) => p.active && !planned61(p)).length} 篇已发布</h3><small>置顶优先，其次按发布日期倒序，再按排序数字升序。取消「启用发布」即可下架。</small></div><a href="${base}" target="_blank">查看栏目 ↗</a></div>` : ""}<div class="box"><div class="actions"><input id="search" placeholder="搜索${leads ? "本页客户、邮箱或产品" : "名称或短网址"}">${
     prod
       ? `<select id="filter"><option value="">全部分类</option>${Object.entries(
           db.groups,
         )
-          .map(([k, g]) => `<option value="${k}">${g[1]}</option>`)
+          .map(([k, g]) => `<option value="${k}">${e(g[1])}</option>`)
           .join(
             "",
-          )}</select><button id="import">导入 Excel</button><a href="/template.xlsx" download>模板 ↓</a>`
+          )}</select><button id="batch">批量修改</button><button id="toCategories">管理分类</button><button id="import">导入 Excel</button><a href="/template.xlsx" download>模板 ↓</a>`
       : ""
   }${
     leads
@@ -179,7 +191,7 @@ function list() {
           .join("")}</select>`
       : ""
   }<button id="export">导出${leads ? "本页" : ""} CSV</button>${leads ? "" : `<button id="add" class="btn">＋ 新增${prod ? "产品" : section}</button>`}</div>
- ${leads ? leadRows(items) : items.map((x, i) => `<div class="record" data-i="${i}"><img src="${e(x.image)}" alt=""><div><b>${e(x.cn || x.name)}</b><small>${e(x.name)}</small>${journal ? `<small>${x.pinned ? "置顶 · " : ""}${e(x.date || "")} · /${tab === "news" ? "news" : "resources"}/${e(x.id)}</small>` : ""}</div>${prod ? `<div>${db.groups[x.group][1]}</div>` : ""}<em class="${x.active ? "won" : ""}">${x.active ? "已发布" : "草稿"}</em>${journal ? `<button data-toggle="${i}">${x.active ? "下架" : "发布"}</button>` : ""}<button data-edit="${i}">编辑</button></div>`).join("")}
+ ${leads ? leadRows(items) : items.map((x, i) => `<div class="record" data-i="${i}"><img src="${e(x.image)}" alt=""><div><b>${e(x.cn || x.name)}</b><small>${e(x.name)}</small>${journal ? `<small>${x.pinned ? "置顶 · " : ""}${e(x.date || "")} · /${tab === "news" ? "news" : "resources"}/${e(x.id)}</small>` : ""}</div>${prod ? `<div class="batch6"><input aria-label="选择 ${e(x.name)}" type="checkbox" data-bulk="${i}">${e(db.groups[x.group][1])}<button data-copy="${i}">复制</button></div>` : ""}<em class="${x.active ? "won" : ""}">${journal && planned61(x) ? "定时 " + local61(x.publishAt).replace("T", " ") : x.active ? "已发布" : "草稿"}</em>${journal ? `<button data-toggle="${i}">${x.active ? "下架" : "发布"}</button>` : ""}<button data-edit="${i}">编辑</button></div>`).join("")}
  <div class="row"><small>共 ${leads ? db.total.n : items.length} 条</small>${leads ? `<div class="actions"><button id="prev" ${!offset ? "disabled" : ""}>上一页</button>第 ${offset / 100 + 1} 页<button id="next" ${db.total.n <= offset + 100 ? "disabled" : ""}>下一页</button></div>` : ""}</div></div>`;
 }
 function field(key, label, value = "", type = "text", extra = "") {
@@ -191,7 +203,7 @@ function upload(k, label, x) {
 }
 function settings() {
   const s = db.settings;
-  return `<form id="settings" class="box form"><h3 class="span">品牌与首页</h3><p class="span">这里维护原始主图与文案。调整轮播顺序后，原始主图可能已移动、隐藏或删除。<a href="/admin/edit" class="more">进入前台编辑，管理当前轮播 ↗</a></p><div class="span preview"><div class="row">首页预览 · 仅保存后公开 <button type="button" id="language">查看中文版</button></div><div><iframe id="live" title="首页预览"></iframe></div></div>
+  return `<form id="settings" class="box form"><h3 class="span">品牌与首页</h3><p class="span">这里维护原始主图与文案。调整轮播顺序后，原始主图可能已移动、隐藏或删除。<a href="${root63}/edit" class="more">进入前台编辑，管理当前轮播 ↗</a></p><div class="span preview"><div class="row">首页预览 · 仅保存后公开 <button type="button" id="language">查看中文版</button></div><div><iframe id="live" title="首页预览"></iframe></div></div>
  ${upload("logo", "品牌 Logo · 留空使用 Dinbye 标志", s.logo)}${upload("hero", "首页首图 · 建议比例 2.65:1，主体靠右", s.hero)}
  ${field("title", "英文主标题 · 建议两行", s.title, "area", 'required maxlength="45"')}${field("cnTitle", "中文主标题", s.cnTitle, "text", 'required maxlength="18"')}${field("seo", "英文首页 SEO 标题", s.seo, "text", "required")}
  ${field("subtitle", "英文副标题", s.subtitle, "area", 'maxlength="120"')}${field("cnSubtitle", "中文副标题", s.cnSubtitle, "area", 'maxlength="60"')}
@@ -258,13 +270,14 @@ function modal(title, text, submit = "保存") {
   attachUploads();
   return editor.querySelector("form");
 }
-function edit(x) {
+function edit(x, preset, copy = false) {
   const prod = tab === "products",
-    fresh = !x;
+    fresh = !x || copy;
   x = x || {
     active: false,
     image: "/img/pic17.webp",
     rank: db[tab].length + 1,
+    group: preset,
   };
   const form = modal(
     (fresh ? "新增" : "编辑") +
@@ -276,18 +289,18 @@ function edit(x) {
      ? `<label>产品分类<select name="group">${Object.entries(db.groups)
          .map(
            ([k, g]) =>
-             `<option value="${k}" ${x.group === k ? "selected" : ""}>${g[1]}</option>`,
+             `<option value="${k}" ${x.group === k ? "selected" : ""}>${e(g[1])}</option>`,
          )
          .join(
            "",
          )}</select></label>${field("sizes", "英寸 · 用逗号隔开", x.sizes, "text", x.id === "e-series" ? "readonly" : "")}${field("specs", "参数 · 每行填写 英文名|中文名|数值", x.specs, "area")}`
      : ""
  }
- ${prod ? "" : `${field("date", "发布日期 · 仅展示与排序", fresh ? new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : x.date, "date")}<label class="check"><input type="checkbox" name="pinned" ${x.pinned ? "checked" : ""}>栏目置顶</label><label class="span">信息来源 · 可选 HTTPS 链接<input name="source" type="url" maxlength="500" value="${e(x.source)}" placeholder="https://…"></label><small class="span">文章和新闻共用短网址编号。选择「立即发布」后马上公开，日期不控制定时发布。</small>`}
+ ${prod ? "" : `${field("date", "发布日期 · 仅展示与排序", fresh ? new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : x.date, "date")}<label class="check"><input type="checkbox" name="pinned" ${x.pinned ? "checked" : ""}>栏目置顶</label><label class="span">信息来源 · 可选 HTTPS 链接<input name="source" type="url" maxlength="500" value="${e(x.source)}" placeholder="https://…"></label><small class="span">文章和新闻共用短网址编号。请在下方设置定时发布。</small>`}
  ${upload("image", "封面图 · JPG / PNG / WebP", x.image)}
  ${prod && db.features.ai ? '<button type="button" id="ai">根据参数生成英文介绍</button>' : ""}
  ${field("text", "英文正文", x.text, "area")}${field("zh", "中文正文", x.zh, "area")}
- ${extraEdit(x, prod)}<label class="check"><input type="checkbox" name="active" ${x.active ? "checked" : ""}> 立即发布</label>
+ ${prod ? productFields61(x) : postFields61(x)}${extraEdit(x, prod)}<label class="check"><input type="checkbox" name="active" ${x.active ? "checked" : ""}> ${prod ? "立即发布" : "启用发布（按定时时间）"}</label>
  ${fresh ? "" : '<button type="button" class="danger" id="remove">删除</button>'}`,
   );
   initEdit(form, x, prod);
@@ -300,6 +313,9 @@ function edit(x) {
             ? {
                 channel: tab === "news" ? "news" : "article",
                 pinned: form.elements.pinned.checked,
+                publishAt: form.elements.publishAt.value
+                  ? new Date(form.elements.publishAt.value).toISOString()
+                  : "",
               }
             : {}),
           active: form.elements.active.checked,
@@ -365,7 +381,11 @@ function lead(x) {
   }
   if ($("#resend"))
     $("#resend").onclick = guard(async () => {
-      if (confirm("再次推送到所有已配置服务？")) {
+      if (
+        confirm(
+          "已排队的邮件仅尝试重试，其他情况将重新推送到已配置的服务，可能重复通知。确认继续？",
+        )
+      ) {
         await api("resend", { id: x.id });
         toast("已执行，请刷新查看结果");
       }
@@ -414,7 +434,7 @@ function exportCSV() {
 function excel() {
   const form = modal(
     "批量新增产品",
-    `<p class="span">请按 <a href="/template.xlsx" download>Excel 模板 ↓</a> 首张表填写，每次最多 80 行。短网址不能重复。导入后统一保存为草稿，核对图片后再发布。</p><input type="file" class="span" required accept=".xlsx" id="sheet">`,
+    `<p class="span">请按 <a href="/template.xlsx" download>Excel 模板 ↓</a> 首张表填写，每次最多 80 行。短网址不能重复。导入后统一保存为草稿，核对图片后再发布。group 列填「产品分类」里的分类代码。</p><input type="file" class="span" required accept=".xlsx" id="sheet">`,
     "导入草稿",
   );
   form.onsubmit = guard(async () => {
@@ -453,7 +473,7 @@ function show() {
   } catch {}
   clearInterval(roomTimer);
   if (!accessible(tab)) tab = "home";
-  panel.innerHTML = `<aside>${logo}<small>百壹独立站 5.2 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
+  panel.innerHTML = `<aside>${logo}<small>百壹独立站 6.3.0 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
     pages,
   )
     .map(([k, v], i) =>
@@ -463,7 +483,7 @@ function show() {
     )
     .join(
       "",
-    )}</div><button id="logout">退出登录</button></aside><section class="workspace"><div class="row top"><h2>${pages[tab]}</h2><div class="actions">${["admin", "editor"].includes(db.role) ? '<a class="btn small vEdit" href="/admin/edit">✎ 前台编辑</a>' : ""}<button id="refresh">刷新</button><a class="btn small" target="_blank" href="/">查看网站 ↗</a></div></div>${tab === "home" ? home() : tab === "settings" ? settings() : panels2[tab] ? '<div id="proPanel"></div>' : list()}</section>`;
+    )}</div><button id="logout">退出登录</button></aside><section class="workspace"><div class="row top"><h2>${pages[tab]}</h2><div class="actions">${["admin", "editor"].includes(db.role) ? '<a class="btn small vEdit" href="' + root63 + '/edit">✎ 前台编辑</a>' : ""}<button id="refresh">刷新</button><a class="btn small" target="_blank" href="/">查看网站 ↗</a></div></div>${tab === "home" ? home() : tab === "settings" ? settings() : panels2[tab] ? '<div id="proPanel"></div>' : list()}</section>`;
   renderExtra().catch((err) => toast(err.message));
   if (["editor", "support"].includes(db.role))
     $$('[data-go="leads"]').forEach((n) => n.remove());
@@ -471,15 +491,15 @@ function show() {
     (el) =>
       (el.onclick = guard(async () => {
         if (el.dataset.go === "social") {
-          location.href = "/admin/edit?panel=social";
+          location.href = root63 + "/edit?panel=social";
           return;
         }
         if (el.dataset.go === "layout") {
-          location.href = "/admin/edit?panel=layout";
+          location.href = root63 + "/edit?panel=layout";
           return;
         }
         if (el.dataset.go === "canvas") {
-          location.href = "/admin/edit";
+          location.href = root63 + "/edit";
           return;
         }
         tab = el.dataset.go;
@@ -523,10 +543,10 @@ function show() {
           '<img class="logo" src="' + e(values.logo) + '" alt="Dinbye">';
     }
     frame.onload = preview;
-    frame.src = "/admin-preview";
+    frame.src = root63 + "/preview";
     $("#language").onclick = () => {
       previewCN = !previewCN;
-      frame.src = previewCN ? "/zh/admin-preview" : "/admin-preview";
+      frame.src = previewCN ? root63 + "/preview-zh" : root63 + "/preview";
       $("#language").textContent = previewCN ? "查看英文版" : "查看中文版";
     };
     $("#settings").oninput = preview;
@@ -558,13 +578,67 @@ function show() {
           items: [{ ...item, active: !item.active }],
         });
         await load();
-        toast(item.active ? "已下架，记录保留在草稿中" : "已发布");
+        toast(
+          item.active
+            ? "已下架，记录保留在草稿中"
+            : Date.parse(item.publishAt) > Date.now()
+              ? "已启用定时发布"
+              : "已发布",
+        );
       })),
   );
-  if ($("#add")) $("#add").onclick = () => edit();
+  if ($("#add"))
+    $("#add").onclick = () =>
+      edit(null, tab === "products" ? $("#filter")?.value : undefined);
+  $$("[data-copy]").forEach(
+    (b) =>
+      (b.onclick = () =>
+        edit(
+          {
+            ...structuredClone(db.products[b.dataset.copy]),
+            id: "",
+            active: false,
+            rank: db.products.length + 1,
+          },
+          null,
+          true,
+        )),
+  );
+  if ($("#batch"))
+    $("#batch").onclick = () => {
+      const rows = $$("[data-bulk]:checked")
+        .filter((x) => x.getClientRects().length)
+        .map((x) => db.products[x.dataset.bulk]);
+      if (!rows.length || rows.length > 80)
+        return toast("请勾选当前列表中 1–80 个产品");
+      const f = modal(
+        "批量修改 · " + rows.length + " 款",
+        `<label>分类${selector("group", { "": "保留原分类", ...Object.fromEntries(Object.entries(db.groups).map(([k, v]) => [k, v[1]])) })}</label><label>状态${selector("status", { "": "保留原状态", publish: "发布", draft: "下架为草稿" })}</label><small class="span">${rows.map((x) => e(x.name)).join(" / ")}</small>`,
+        "应用修改",
+      );
+      f.onsubmit = guard(async () => {
+        const g = f.elements.group.value,
+          status = f.elements.status.value;
+        if (!(g || status)) throw Error("请选择要修改的内容");
+        if (confirm("确认更新 " + rows.length + " 款产品？"))
+          await save(
+            rows.map((x) => ({
+              ...x,
+              group: g || x.group,
+              active: status ? status === "publish" : x.active,
+            })),
+          );
+      });
+    };
+  if ($("#toCategories"))
+    $("#toCategories").onclick = () => $('[data-go="categories"]').click();
   if ($("#export")) {
     if (tab === "leads" && db.role !== "admin") $("#export").remove();
-    else $("#export").onclick = exportCSV;
+    else
+      $("#export").onclick = guard(async () => {
+        if (tab === "leads") await api("export-log", {});
+        exportCSV();
+      });
   }
   if ($("#import")) $("#import").onclick = excel;
   $$("[data-edit]").forEach(

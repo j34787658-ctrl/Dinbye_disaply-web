@@ -36,7 +36,7 @@ if ($(".hero .slide")) {
       !document.hidden &&
       !hero.matches(":hover") &&
       !hero.contains(document.activeElement) &&
-      location.pathname.indexOf("admin-preview") < 0
+      window === window.top
     )
       timer = setInterval(() => show(1), Number(hero.dataset.seconds) * 1000);
   }
@@ -86,11 +86,13 @@ try {
             localStorage.removeItem("dinbye-editor-hint");
           return;
         }
-        if (!(await r.json()).edit) return;
+        const { edit, entry } = await r.json();
+        if (!edit || !entry) return;
         const link = document.createElement("a");
         link.className = "visualEntry";
         link.textContent = "✎ 编辑此页";
-        link.href = "/admin/edit?page=" + encodeURIComponent(location.pathname);
+        link.href =
+          entry + "/edit?page=" + encodeURIComponent(location.pathname);
         document.body.append(link);
       })
       .catch(() => {});
@@ -101,6 +103,34 @@ $$("[data-src]").forEach(
 );
 if ($(".print")) $(".print").onclick = () => window.print();
 if ($("#quote")) {
+  const q = $("#quote"),
+    product = q.elements.product,
+    sz = q.elements.size,
+    box = $("#d61selection");
+  const token = document.createElement("input");
+  token.type = "hidden";
+  token.name = "requestId";
+  token.value = crypto.randomUUID();
+  q.append(token);
+  sz.setAttribute("list", "d61sizes");
+  function sync(reset) {
+    const opt = product.selectedOptions[0];
+    if (reset) sz.value = "";
+    const choices = (opt?.dataset.sizes || "").split(/,\s*/).filter(Boolean);
+    $("#d61sizes").replaceChildren(...choices.map((n) => new Option(n, n)));
+    box.replaceChildren();
+    box.hidden =
+      !opt?.dataset.image ||
+      new URLSearchParams(location.search).get("list") === "1";
+    if (!box.hidden) {
+      const img = new Image();
+      img.alt = opt.textContent;
+      img.src = opt.dataset.image;
+      box.append(img, document.createTextNode(opt.textContent));
+    }
+  }
+  product.addEventListener("change", () => sync(true));
+  sync(false);
   document.querySelector("[name=quantity]").min = "1";
   document.querySelector("[name=quantity]").max = "999999999";
 }
@@ -110,6 +140,7 @@ if ($("#quote"))
     const form = ev.target,
       btn = form.querySelector("button.btn"),
       status = form.querySelector("[role=status]");
+    if (btn.disabled) return;
     btn.disabled = true;
     const messages = {
       de: [
@@ -139,6 +170,34 @@ if ($("#quote"))
             ? "已收到您的需求。请保存询盘编号 "
             : "Thank you. Your request has been received. Reference ")) +
         data.id;
+      if (["pending", "blocked"].includes(data.disposition))
+        status.textContent +=
+          " " +
+          (zh
+            ? data.disposition === "blocked"
+              ? "附件已拦截，文字询盘已保存。"
+              : "附件等待扫描，文字询盘已保存。"
+            : data.disposition === "blocked"
+              ? "File rejected. Your message was saved."
+              : "File awaiting review. Your message was saved.");
+      status.tabIndex = -1;
+      status.focus();
+      const card = document.createElement("div");
+      card.className = "span d61success";
+      const back = document.createElement("a");
+      const [label, detail] = {
+        zh: ["返回产品中心", "请保留编号，后续联系时提供。"],
+        de: ["Produkte", "Bitte bewahren Sie die Nummer auf."],
+        fr: ["Produits", "Conservez votre référence."],
+        es: ["Productos", "Guarde la referencia."],
+      }[document.documentElement.lang.slice(0, 2)] || [
+        "View products",
+        "Keep your reference for any follow-up.",
+      ];
+      back.textContent = label + " ↗";
+      back.href = location.pathname.replace(/\/quote\/?$/, "/products");
+      card.append(document.createTextNode(detail + " "), back);
+      form.append(card);
       status.scrollIntoView({ block: "center" });
     } catch (err) {
       window.turnstile?.reset();

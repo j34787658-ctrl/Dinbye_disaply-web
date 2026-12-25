@@ -1,3 +1,4 @@
+import { groupMap, cleanCategories } from "./categories.js";
 import { cleanStructure } from "./navigation.js";
 import { cleanVisual } from "./visual.js";
 import { cleanV, sha } from "./operations.js";
@@ -98,7 +99,7 @@ export function track(r, u, q, db) {
     ),
   );
 }
-export async function verify(env, r, token, fail) {
+export async function verify(env, r, token, fail, action) {
   if (!env.TURNSTILE_SECRET && !env.TURNSTILE_SITE_KEY) return;
   if (!env.TURNSTILE_SECRET || !env.TURNSTILE_SITE_KEY)
     fail(503, "请检查验证配置", "Verification unavailable.");
@@ -114,7 +115,12 @@ export async function verify(env, r, token, fail) {
       signal: AbortSignal.timeout(8000),
     })
   ).json();
-  if (!v.success || v.hostname !== new URL(r.url).hostname)
+  if (
+    !v.success ||
+    (action && v.action !== action) ||
+    (!action && v.action === "admin_login") ||
+    v.hostname !== new URL(r.url).hostname
+  )
     fail(400, "人机验证失败，请重试", "Verification failed. Please retry.");
 }
 export function validateItems(items, prod, fail) {
@@ -155,10 +161,35 @@ export function extraFields(x, str, picture, fail) {
   v.faq = str(x.faq, 4500);
   return v;
 }
+import { validateWork } from "./workbench.js";
 export function config(x, str, picture, fail) {
   const v = {};
+  if (x.work62) v.work62 = validateWork(x.work62, str, fail);
   v.accent = /^#[a-fA-F0-9]{6}$/.test(x.accent) ? x.accent : "#ff5319";
   v.columns = [2, 3, 4].includes(+x.columns) ? +x.columns : 3;
+  if (x.categories != null)
+    v.categories = cleanCategories(x.categories, str, fail);
+  if (x.showcase) {
+    const c = x.showcase;
+    v.showcase = {};
+    for (const k of [
+      "operator",
+      "city",
+      "office",
+      "hours",
+      "region",
+      "languages",
+      "reply",
+      "intro",
+      "introZh",
+      "lineup",
+    ])
+      v.showcase[k] = str(c[k], 650);
+    if (c.support && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.support))
+      fail(400, "售后邮箱格式错误");
+    v.showcase.support = str(c.support, 150);
+    v.showcase.hideCompany = c.hideCompany === true;
+  }
   v.newsConfigured = x.newsConfigured === true;
   v.modules = [
     ...new Set(
@@ -263,6 +294,10 @@ export function snapshot(q, actor, label) {
 }
 export function checkedContent(rows, clean, fail) {
   if (!Array.isArray(rows) || rows.length > 3000) fail();
+  const saved = rows.find((row) => row.kind === "options" && row.id === "main");
+  const groups = groupMap(
+    saved ? clean("options", JSON.parse(saved.body)) : {},
+  );
   return rows.map(({ kind, id, body }) => {
     if (
       !["products", "posts", "settings", "options"].includes(kind) ||
@@ -271,7 +306,7 @@ export function checkedContent(rows, clean, fail) {
       fail();
     const value = JSON.parse(body);
     if (value === null && !["products", "posts"].includes(kind)) fail();
-    const v = value === null ? null : clean(kind, value);
+    const v = value === null ? null : clean(kind, value, groups);
     if (v && (v.id || "main") !== id) fail();
     return { kind, id, body: JSON.stringify(v) };
   });

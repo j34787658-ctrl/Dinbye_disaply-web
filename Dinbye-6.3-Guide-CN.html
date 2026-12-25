@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Dinbye 6.3 · 升级与安全通知</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif;margin:0;color:#1d3140;background:#eff3f6}main{max-width:920px;margin:auto;padding:28px 16px}header,section{background:white;border-radius:16px;margin:0 0 16px;padding:clamp(20px,4vw,42px);overflow-wrap:anywhere}header{background:#162d3e;color:white}header b{color:#ff9861;letter-spacing:2px}h1,h2,h3{margin:0 0 14px;line-height:1.45}h1{font-size:32px;margin-top:14px}h2{font-size:23px}h3{font-size:18px;margin-top:20px}h2 span{color:#c74714;margin-right:13px}p{margin:12px 0}ul,ol{padding-left:1.4em}li{margin-bottom:9px}code{font:14px/1.6 Consolas,monospace;background:#edf3f7;color:#133950;border-radius:5px;padding:2px 5px;overflow-wrap:anywhere}header code{display:block;padding:11px 14px;font-size:16px;margin:8px 0 15px}nav{display:flex;gap:16px;flex-wrap:wrap}a{color:#006961}nav a{color:white}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:10px 8px;border-bottom:1px solid #dde6ea;text-align:left;vertical-align:top}th{background:#edf4f6}aside{border-left:4px solid #ee6731;background:#fff5ea;padding:12px 16px;margin:12px 0}label{display:block;padding:9px 0;border-bottom:1px solid #edf1f3}input{accent-color:#0b7268;width:16px;height:16px;vertical-align:middle}label:has(input:checked){color:#06765c}small{color:#516576}footer{padding:8px 0 24px;text-align:center;color:#425567}button{background:white;border:1px solid #c7d4dd;border-radius:7px;padding:9px 18px;font:inherit;cursor:pointer}@media(max-width:540px){body{font-size:14px}td,th,code{font-size:12px}h1{font-size:24px}header code{font-size:14px}}@media print{body,main,header,section{background:white;color:#142534;padding:0}nav,button{display:none}tr,li,h2,aside{break-inside:avoid}h2{break-after:avoid}}
+</style>
+<main><header><b>DINBYE　 /　6.3.0</b><h1>网站升级与安全监控</h1>生产部署成功后，用以下地址登录。请保留大写 D。
+<code>https://www.dinbyedisplay.com/dingbaiyiD5214</code>
+<nav><a href="#upgrade">升级网站</a><a href="#channel">收提醒</a><a href="#worker">独立监测</a><a href="#ddos">接入 DDoS</a><a href="#incident">处理异常</a><a href="#check">验收清单</a></nav></header>
+<section id="upgrade"><h2><span>01</span>选一个包，更新原来的 Pages 项目</h2>
+<p>适用于商用显示屏网站。打开 GitHub 网站仓库，核对生产分支根目录 <code>package.json</code> 的 <code>version</code>，并核对 Cloudflare Pages 最近成功的 Production 提交。不要仅按电脑里下载过的版本判断。</p>
+<table><tr><th>当前状态</th><th>合集里选哪个</th></tr><tr><td>标准 6.2.0</td><td>02-Updates 中的 6.2.0-to-6.3.0</td></tr><tr><td>标准 6.1.0</td><td>02-Updates 中的 6.1.0-to-6.3.0</td></tr><tr><td>标准 6.0.0 或 5.3.0</td><td>02-Updates 中从对应版本起的直升包</td></tr><tr><td>首次部署、已改源代码或版本不符</td><td>01-Source 完整包。自改文件需先比对合并。</td></tr></table>
+<ol><li>先在旧后台「备份与恢复」导出加密整站包、另存附件和未发布草稿。分开保管密码。在 GitHub 用 Code → Download ZIP 保存当前代码和提交号。另存 D1 和文件存储备份，核对恢复能力。不要把客户数据和密钥上传 GitHub。</li>
+<li>如已使用 Cloudflare Access、WAF 登录规则或路径白名单，先为新路径 <code>/dingbaiyiD5214</code> 及其子路径 <code>/dingbaiyiD5214/*</code> 添加相同保护。保留原有管理 API 策略并核对同一 Access 应用的 AUD。登录提交地址已改为 <code>/dingbaiyiD5214/login</code>。新入口写在服务端源码中，请用私有仓库，并继续启用独立强密码和动态验证。</li>
+<li>解压所选内部 ZIP。在原仓库建测试分支，使用 Add file → Upload files 上传里面的文件和目录，合并同名目录，保留未改文件。根目录要直接看到 <code>functions</code>、<code>src</code>、<code>public</code>、<code>monitor</code> 和 <code>package.json</code>。不要上传整个合集或套一层目录。浏览器若忽略隐藏文件，用 Git 补齐 <code>.node-version</code> 和 <code>.gitignore</code>。</li>
+<li>先用隔离的测试库、测试文件和测试凭据试登录及验收。不要让 Preview 写入正式库。若启用 PREVIEW_READONLY，测试后台会被禁止，请另建独立测试环境。测试无误再合并生产分支。</li>
+<li>在原项目 <code>dinbye-disaply-web</code> 保留 DB、FILES、ADMIN_PASSWORD、动态验证和原有绑定。使用 Node.js 24、构建命令 <code>npm run build</code>、输出目录 <code>public</code>。生产发布成功后访问首页，系统自动补建表。刷新后从新入口登录，原会话需重新验证。旧 /admin、旧预览及旧登录接口返回 404。</li></ol>
+<aside>版本包只提供代码和内置素材。实际数据取决于原有绑定。变更后请核对产品、询盘和附件。异常时先暂停编辑并保留记录。回退代码不会回退数据库，旧版也不会执行新维护开关。存在私有资料时请勿降级到不识别访问控制的版本。</aside></section>
+<section id="channel"><h2><span>02</span>先配置网站的通知渠道</h2>
+<p>打开 Pages → Settings → Variables and Secrets，选择 Production。以下名称区分大小写。至少配置邮件或企业微信其中一条渠道。保存后重新部署，在新后台左侧「安全监控中心」点击「发送测试」，用当前密码和已启用的动态验证码确认。</p>
+<table><tr><th>名称</th><th>值与用途</th></tr>
+<tr><td>SECURITY_ALERT</td><td>普通变量，设为 <code>1</code> 开启异常通知。未设置时仍可查看后台记录。</td></tr>
+<tr><td>LOGIN_ALERT</td><td>可选，<code>1</code> 还会通知每次成功登录，并同时启用异常通知。</td></tr>
+<tr><td>SITE_ORIGIN</td><td>正式 HTTPS 主站，当前建议 <code>https://www.dinbyedisplay.com</code>。请选择能直接打开、不跳转的地址。</td></tr>
+<tr><td>RESEND_API_KEY</td><td>Secret。Resend 发送密钥。已有可用配置直接沿用。</td></tr>
+<tr><td>MAIL_FROM</td><td>已验证的发件邮箱，必须可以从对应的 Resend 账户发信。</td></tr>
+<tr><td>SECURITY_TO</td><td>单个安全收件邮箱，建议独立于本站域名。不填时使用环境变量 MAIL_TO。与上线工作台里的销售通知收件设置分开。</td></tr>
+<tr><td>WECOM_WEBHOOK</td><td>Secret。企业微信群机器人的完整 HTTPS 地址，格式为 <code>https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…</code>。只发给受信任的内部群。普通个人微信不适用。</td></tr>
+<tr><td>BACKUP_ALERT</td><td>可选。已单独部署定时备份任务时才设为 <code>1</code>，核对最近 36 小时备份。此开关自身不会创建备份。</td></tr></table>
+<p>请在手机开启邮箱或企业微信群的推送权限。页面显示「已接受」只代表服务商返回成功，需亲自确认到达。测试按钮即使未启用自动告警也可发送。安全提醒失败会留存结果，未加入销售邮件重试队列。</p>
+<p>触发条件包括 10 分钟累计至少 5 次登录或动态验证失败、新设备或地区、敏感操作和 10 分钟内至少 15 次私有文件读取（含备份）。同类登录异常等按 15 分钟时段去重。用户、角色、验证策略和管理域名的配置变化在下一次成功登录时与上次快照比较，首次只建基准。浏览器或地区变化也可能源于正常换机或换网。</p></section>
+<section id="worker"><h2><span>03</span>单独部署每分钟运行的监测 Worker</h2>
+<p>监控中心在 Pages 更新后即可使用。要在首页打不开时仍能收到提醒，还要启用以下任务。原来的维护备份和邮件重试任务请保留，三个任务分开部署。</p>
+<ol><li>在同一 Cloudflare 账号的 Workers &amp; Pages 新建独立 Worker，例如 <code>dinbye-security-monitor</code>。选择 Hello World，进入 Edit code，用本包 <code>monitor/standalone.js</code> 的完整文本替换示例代码并部署。它是已打包的单文件，不需要粘贴其他源文件。不要覆盖网站、邮件或备份服务。</li>
+<li>在 Worker 的 Bindings 中添加 D1，变量名 <code>DB</code>，选择网站对应的数据库。测试阶段使用测试库。必须先让对应网站的 6.3 首页成功初始化数据库。</li>
+<li>在 Worker 自己的 Settings → Variables and Secrets 中另配 SITE_ORIGIN、SECURITY_ALERT 和第 02 节的通知渠道。Worker 不会继承 Pages 的变量。不要复制管理员口令或登录密钥。保存并部署。</li>
+<li>在 Worker 的 Triggers／Trigger Events 增加 Cron Trigger，表达式 <code>* * * * *</code>。等待生效后回到后台刷新，确认「独立站点监测」有最近心跳，展开「监测设置与首页基准」，点击「测试 Worker 通知」，下一次运行后核对收件。</li>
+<li>核对正式首页，确认无异常再点「将本次样本设为基准」。每次正常更新首页后，等待新样本并重新确认。不要在不明改动后直接覆盖。首页或 DNS 连续两次检测异常时触发提醒，恢复后有解除记录。</li></ol>
+<details><summary>开发者使用命令行部署（与控制台方案二选一）</summary><p>项目根目录运行 <code>npm ci</code>，复制 <code>monitor/wrangler.example.toml</code> 为 <code>monitor/wrangler.toml</code>，填写已有 D1 名称和 ID、主域名。核对账号与项目后执行 <code>npx wrangler deploy --config monitor/wrangler.toml</code>，在控制台填入密钥并验证。修改 Worker 源码后，用 <code>npm run build:monitor</code> 更新单文件。请勿把密钥写进配置文件。</p></details>
+<aside>DNS 仅检查主机能否获得 A 记录，不识别所有错误指向。首页摘要比较 HTML 内容，无法覆盖所有子页、图片、外链脚本或数据库变化。动态内容、正常发布或 Cloudflare 验证页面可能导致告警。任务与网站使用同一云平台，若账号、数据库或平台整体故障，仍有漏报风险。建议另开外部可用性监控。</aside></section>
+<section id="ddos"><h2><span>04</span>接入 Cloudflare 攻击提醒</h2>
+<p>最简单的做法是直接收 Cloudflare 邮件。进入 Observability → Alerts → Platform Notifications → Create a Notification，选 HTTP DDoS Attack Alert，添加邮箱并创建。用该行的「… → Test」实际查收。此功能只覆盖符合条件的攻击。</p>
+<p>如需同时在监控中心登记，给独立 Worker 增加 <code>CF_ALERT_SECRET</code>，使用密码管理器生成 32 至 64 位随机值并作为 Secret 保存。打开 Alerts → Destinations → Generic Webhook，填写独立 Worker 的 HTTPS 地址并在结尾加 <code>/alerts</code>，Secret 填同一个随机值。只把它关联到对应的平台通知。保留直接邮件以防中转失败。</p>
+<p>系统只接收通过密钥校验的 POST 通知，不存原始消息体。同类回调一分钟内合并，平台测试也可能出现在事件列表。具体受影响域名和原因须核对 Cloudflare 告警历史。直接浏览 Worker 地址看到 404 属正常现象。没有配置回调时，中心不会自动读取 Cloudflare 事件。</p>
+</section>
+<section id="incident"><h2><span>05</span>遇到告警怎样处理</h2><ol><li>先核对时间、活动、账号和近期部署。新设备提醒或内容变化不能单独证明被入侵。监控中心仅管理员可见，运营、销售和客服不能访问。</li>
+<li>如发现正在进行的破坏，立即控制影响。可使用「退出其他设备」或「开启紧急维护」。前台页面、目录和询盘等暂停，返回 503。后台和部分静态资源、必要服务仍可用。维护不等于完全隔离。请在可信设备上处理账号和密钥。</li>
+<li>选择 1、7 或 30 天，点击「导出证据」，保存 JSON。事件、审计记录各取最新 2,000 条，超出会标记 truncated。另存 Cloudflare 事件、GitHub 提交与原始备份。记录可能含账号、地区、设备和 Ray ID，勿公开。监测状态与告警表并未加入旧版业务备份格式，迁移时另存 D1。日志清理可随原有日志保留策略执行。</li>
+<li>核实并处理根因后标记已核查。确认内容可信、权限正常后恢复网站，并测试前台、登录和询盘。</li></ol></section>
+<section id="check"><h2><span>06</span>上线验收</h2>
+<div id="checks"></div><p id="progress" aria-live="polite"></p><small>勾选状态仅尝试保存在当前浏览器，不上传数据。此页面不会连接你的账号或自动修改网站。</small><p><button id="print">打印或另存 PDF</button></p></section>
+<footer><a href="https://developers.cloudflare.com/workers/configuration/cron-triggers/">Cron 定时任务</a>　·　<a href="https://developers.cloudflare.com/notifications/notification-available/">平台通知</a>　·　<a href="https://developers.cloudflare.com/notifications/get-started/configure-webhooks/">Webhook</a></footer></main>
+<script>
+const list=['另存原代码、数据库、附件和草稿，核对恢复方案','隔离环境通过验证，生产项目显示 6.3.0','新入口可以登录，原入口返回 404，二次验证正常','产品、编辑器、询盘与附件符合预期','后台发送测试，手机实际收到邮件或企业微信通知','独立任务收到心跳，Worker 测试通知到达','核实首页并保存基准，下一次检查显示一致','Cloudflare 平台告警独立测试通过'];
+const box=document.getElementById('checks');let saved=[];try{saved=JSON.parse(localStorage.getItem('dinbye63check'))||[]}catch{}
+list.forEach((s,i)=>{const el=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=!!saved[i];el.append(input,'　'+s);box.append(el)});
+function tally(){const vals=Array.from(box.querySelectorAll('input'),x=>x.checked);document.getElementById('progress').textContent='已核对 '+vals.filter(Boolean).length+' / '+list.length+' 项';try{localStorage.setItem('dinbye63check',JSON.stringify(vals))}catch{}}
+box.onchange=tally;tally();document.getElementById('print').onclick=()=>window.print();
+</script></html>

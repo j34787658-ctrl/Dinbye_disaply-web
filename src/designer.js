@@ -1,6 +1,6 @@
 import { pagePath, sitePages, titles } from "./navigation.js";
 import { postPath } from "./layout.js";
-import { groups } from "./catalog.js";
+import { groupMap } from "./categories.js";
 import { model, cleanVisual } from "./visual.js";
 import { render, links } from "./render.js";
 import { actual, splitPath } from "./languages.js";
@@ -11,6 +11,7 @@ const editablePages = (d) => [
   ...links(
     d.products.filter((p) => p.active),
     d.posts.filter((p) => p.active),
+    groupMap(d.options),
   ).filter(
     (x) =>
       x === "/" ||
@@ -29,6 +30,7 @@ async function ensureDraft(db) {
     .run();
 }
 
+import { entry } from "./entry.js";
 export async function designAPI({
   r,
   u,
@@ -47,7 +49,7 @@ export async function designAPI({
   env,
 }) {
   if (!["admin", "editor"].includes(role)) fail(403, "仅限管理员和运营");
-  if (p === "/api/visual-access") return json({ edit: true });
+  if (p === "/api/visual-access") return json({ edit: true, entry });
   // Load only public content. No lead data or secrets ever go to the preview.
   const rows = (
     await db.prepare("SELECT kind,id,body FROM content ORDER BY kind,id").all()
@@ -117,7 +119,7 @@ export async function designAPI({
       labels,
       aliases,
       media,
-      groups,
+      groups: groupMap(d.options),
       homeBlocks: model(d.settings, d.options, d.products).layouts["/"],
       homepage: d.options.modules.includes("hero"),
       max: env.FILES ? 5000000 : 800000,
@@ -223,7 +225,7 @@ export async function designAPI({
   }
   const entries = [];
   const prepare = (kind, id, obj) => {
-    const cleaned = clean(kind, obj);
+    const cleaned = clean(kind, obj, groupMap(d.options));
     entries.push({ kind, id, body: JSON.stringify({ ...obj, ...cleaned }) });
     return cleaned;
   };

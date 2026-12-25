@@ -70,8 +70,9 @@ try {
   ]);
   const pass = String(log[0]).match(/[0-9a-f-]{36}/)[0];
   await call("/api/state", undefined, 401);
-  await call("/api/login", { password: "wrong" }, 401);
-  await call("/api/login", { password: pass });
+  await call("/dingbaiyiD5214/login", { password: "wrong" }, 401);
+  await call("/dingbaiyiD5214/login", { password: pass });
+  await call("/api/reauth", { password: pass });
   const state = async () => await (await call("/api/state")).json();
 
   const oldState = await state();
@@ -97,7 +98,7 @@ try {
   await call("/api/restore", { ...archive, confirm: "RESTORE" });
   assert.equal(await title(), original.name);
   await call("/api/logout", {});
-  await call("/api/login", { password: editor });
+  await call("/dingbaiyiD5214/login", { password: editor });
   assert.equal((await state()).role, "editor");
   assert.equal((await state()).leads.length, 0);
   await call(fileURL, undefined, 403);
@@ -105,7 +106,7 @@ try {
   await call("/api/export", undefined, 403);
   await save();
   await call("/api/logout", {});
-  await call("/api/login", { password: sales });
+  await call("/dingbaiyiD5214/login", { password: sales });
   assert.equal((await state()).role, "sales");
   await call("/api/save", {}, 403);
   await call("/api/lead", { id: leadId, remove: true }, 403);
@@ -124,7 +125,8 @@ try {
   assert.equal(own.list.length, 1);
   assert.equal(own.list[0].owner, "业务员");
   await call("/api/logout", {});
-  await call("/api/login", { password: pass });
+  await call("/dingbaiyiD5214/login", { password: pass });
+  await call("/api/reauth", { password: pass });
   const { list: rows } = await (await call("/api/crm")).json();
   assert.equal(rows.length, 2);
   assert.equal(rows[0].owner, "业务员");

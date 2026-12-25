@@ -25,7 +25,7 @@ const DB = {
       async first() {
         return stmt.get(...args) || null;
       },
-      async all() {
+      all() {
         return { results: stmt.all(...args) };
       },
       async run() {
@@ -36,7 +36,7 @@ const DB = {
   async batch(batch) {
     sqlite.exec("BEGIN");
     try {
-      const values = await Promise.all(batch.map((x) => x.all()));
+      const values = batch.map((x) => x.all());
       sqlite.exec("COMMIT");
       return values;
     } catch (err) {
@@ -46,6 +46,18 @@ const DB = {
   },
 };
 const env = {
+  ATTACHMENT_MODE: process.env.DINBYE_TEST_POLICY || "basic",
+  REQUIRE_OTP: process.env.DINBYE_TEST_REQUIRE,
+  SCANNER: process.env.DINBYE_TEST_SCAN
+    ? {
+        fetch: async () =>
+          process.env.DINBYE_TEST_SCAN === "pending"
+            ? new Response(null, { status: 503 })
+            : Response.json({
+                clean: process.env.DINBYE_TEST_SCAN === "clean",
+              }),
+      }
+    : undefined,
   DB,
   ADMIN_TOTP_SECRET: process.env.DINBYE_TEST_OTP,
   SUPPORT_PASSWORD: process.env.DINBYE_TEST_SUPPORT,
@@ -76,6 +88,7 @@ createServer(async (req, res) => {
     }
     const url = new URL(origin + req.url);
     if (
+      url.pathname !== "/robots.txt" &&
       /^\/(img\/)?[a-zA-Z0-9_-]+\.(svg|webp|css|js|woff2|xlsx|txt)$/.test(
         url.pathname,
       )
@@ -128,7 +141,7 @@ createServer(async (req, res) => {
       origin +
       "/\n  后台 " +
       origin +
-      "/admin\n  本次预览密码 " +
+      "/dingbaiyiD5214\n  本次预览密码 " +
       env.ADMIN_PASSWORD +
       "\n\n  本地测试数据保存在 " +
       dir +

@@ -1,0 +1,358 @@
+.m63 {
+  --mline: #e2e5e8;
+  --ink: #192631;
+  --teal: #08776c;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.m63 .mToolbar,
+.m63 .mTitle,
+.m63 .mFoot,
+.m63 .mPause,
+.m63 .mAxis,
+.m63 .mExport,
+.m63 .mNotif,
+.mToolbar > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.m63 :where(button, select) {
+  margin: 0;
+  padding: 8px 13px;
+  border-radius: 8px;
+  border: 1px solid #d7dde0;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 550;
+  background: #fff;
+  color: #243948;
+  min-height: 36px;
+  width: auto;
+  cursor: pointer;
+}
+.m63 button:hover:not(:disabled) {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: #f2fbf9;
+}
+.m63 button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.m63 button[data-op="refresh"],
+.m63 button[data-op="export"] {
+  background: var(--ink);
+  color: white;
+}
+.m63 small {
+  color: #5c6b78;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.m63 h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--ink);
+}
+.m63 .tag63 {
+  border-radius: 6px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  line-height: 1.45;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.tag63:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tag63.green {
+  background: #e3f6ee;
+  color: #116c50;
+}
+.tag63.amber {
+  background: #fff2d7;
+  color: #945807;
+}
+.tag63.red,
+.mPause {
+  background: #ffebe6;
+  color: #a42c16;
+}
+.tag63.gray {
+  background: #ebeff2;
+  color: #415769;
+}
+.mPause {
+  padding: 12px 18px;
+  border-radius: 12px;
+}
+.mStats,
+.mChecks,
+.mSplit,
+.mSide {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.mSplit {
+  grid-template-columns: minmax(0, 1.6fr) minmax(295px, 1fr);
+}
+.mSide {
+  grid-template-columns: 100%;
+  align-content: start;
+}
+.mCard,
+.mStat {
+  min-width: 0;
+  border-radius: 14px;
+  padding: 21px;
+  background: white;
+  border: 1px solid var(--mline);
+}
+.mStat b {
+  display: block;
+  letter-spacing: -1px;
+  font:
+    600 34px/1.4 Inter,
+    system-ui;
+  font-variant-numeric: tabular-nums;
+}
+.mStat.alert63 b,
+.m63 .mBad {
+  color: #b43d17;
+}
+.mTitle {
+  margin-bottom: 12px;
+}
+.mChecks {
+  margin-top: 18px;
+}
+.mChecks > div {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 8px;
+  border-left: 2px solid #e6e9ed;
+  padding-left: 14px;
+}
+.mNotif {
+  margin: 18px 0 8px;
+  justify-content: flex-start !important;
+}
+.mLegend {
+  display: flex;
+  gap: 20px;
+  color: #63737d;
+  font-size: 12px;
+}
+.mLegend span:before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  background: var(--teal);
+  border-radius: 2px;
+}
+.mLegend span + span:before {
+  background: #ef632f;
+}
+.mChart {
+  display: flex;
+  height: 94px;
+  background: repeating-linear-gradient(
+    to top,
+    #edf0f4 0 1px,
+    transparent 1px 30px
+  );
+  margin: 6px 0;
+}
+.mChart div {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 4.16%;
+  padding: 0 0.55%;
+}
+.mChart i,
+.mChart b {
+  background: #ef632f;
+  display: block;
+  border-radius: 3px 3px 0 0;
+}
+.mChart b {
+  background: var(--teal);
+}
+.mChart div:hover {
+  background: #eff6fa;
+}
+.m63 details {
+  margin-top: 14px;
+  border-top: 1px solid var(--mline);
+  padding-top: 12px;
+  font-size: 13px;
+  color: #42596b;
+}
+.m63 summary {
+  cursor: pointer;
+  color: var(--teal);
+  font-weight: 600;
+  display: list-item;
+}
+.m63 p {
+  margin: 9px 0;
+  font-size: 13px;
+  color: #485962;
+  line-height: 1.6;
+}
+.m63 article {
+  border-top: 1px solid var(--mline);
+  padding: 16px 0;
+  display: block;
+  margin-top: 8px;
+}
+.m63 article > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.m63 .mWide {
+  width: 100%;
+  margin-top: 12px;
+}
+.m63 .mDanger {
+  color: #a63222;
+  border-color: #edc9c4;
+  background: #fff9f7;
+  margin-bottom: 10px;
+}
+.m63 .mExport {
+  margin-bottom: 10px;
+}
+.m63 .mExport > * {
+  flex: 1;
+}
+.m63 .mEmpty {
+  text-align: center;
+  background: #f6f8fa;
+  padding: 38px 8px;
+  margin: 20px 0;
+  border-radius: 10px;
+}
+.m63 .timeline63 {
+  align-items: start;
+}
+@media (max-width: 1120px) {
+  .mStats,
+  .mChecks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mSplit {
+    grid-template-columns: 100%;
+  }
+}
+@media (max-width: 620px) {
+  .mStat,
+  .mCard {
+    padding: 14px;
+  }
+  .m63,
+  .mStats,
+  .mChecks,
+  .mSplit {
+    gap: 10px;
+  }
+  .mStat b {
+    font-size: 27px;
+  }
+  .m63 .mChecks > div {
+    padding-left: 8px;
+  }
+  .m63 .mFoot button {
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  .m63 .mTitle h3 {
+    font-size: 16px;
+  }
+}
+#panel .login {
+  background:
+    linear-gradient(110deg, #101f2cf5 4%, #132537ba 40%, #111b280d 104%),
+    url("/img/hero.webp") center/cover;
+  justify-items: start;
+  padding: 45px max(5vw, 24px);
+}
+#panel .login form {
+  width: min(425px, 100%);
+  padding: clamp(24px, 3vw, 42px);
+  border: 0;
+  box-shadow: 0 22px 70px #08152333;
+  border-radius: 19px;
+}
+#panel .login h2 {
+  font-size: 25px;
+  letter-spacing: 0.01em;
+  margin: 32px 0 7px;
+}
+#panel .login label {
+  display: block;
+  margin-top: 17px;
+}
+#panel .login input {
+  margin-top: 6px;
+}
+#panel .login p {
+  font-size: 14px;
+  color: #5b6771;
+}
+#panel .login .btn {
+  background: #142839;
+  border-radius: 8px;
+  margin: 22px 0 6px;
+  min-height: 46px;
+}
+#panel .login .btn:hover {
+  background: #34485b;
+}
+#panel .login small {
+  margin-top: 9px;
+}
+@media (max-width: 740px) {
+  #panel .workspace > .top {
+    align-items: start;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0 0 18px;
+  }
+  #panel .workspace > .top h2 {
+    font-size: 23px;
+  }
+  #panel .workspace > .top .actions {
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  #panel .workspace > .top .actions > * {
+    padding: 8px 13px;
+  }
+  #panel .login {
+    justify-items: center;
+    padding: 16px;
+  }
+}

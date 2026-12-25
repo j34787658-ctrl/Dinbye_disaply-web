@@ -16,7 +16,7 @@ export const policyKeys =
     " ",
   );
 export const brandKeys =
-  "story factory quality certificates oem projects reviews team exhibitions faq technical distributors".split(
+  "story factory capacity research markets after-sales quality certificates oem projects reviews team exhibitions faq technical distributors".split(
     " ",
   );
 export const intentKeys = [
@@ -85,7 +85,7 @@ export function cleanV(x = {}, str, picture, fail) {
       page.on &&
       (!page.title ||
         !page.body ||
-        page.body.includes("[[ ") ||
+        /\[\[|\]\]/.test(page.body + page.title) ||
         !page.rev ||
         !/^\d{4}-\d\d-\d\d$/.test(page.at))
     )
@@ -369,6 +369,7 @@ export async function removeLead(q, db, env, id) {
     ...(file
       ? [
           q("DELETE FROM assets WHERE id=?", file),
+          q("DELETE FROM file6 WHERE id=?", file),
           q("INSERT OR IGNORE INTO erased VALUES(?,?)", file, stamp()),
         ]
       : []),
@@ -413,7 +414,7 @@ export async function maintain(q, db, env, v) {
       cutoff(v.requestDays),
     ).run();
   if (v.logDays)
-    for (const table of ["audit", "consent"])
+    for (const table of ["audit", "consent", "incident63"])
       await q("DELETE FROM " + table + " WHERE at<?", cutoff(v.logDays)).run();
   await db.batch([
     q(
@@ -462,7 +463,7 @@ export async function admin3({
     return json({
       events: await rows("SELECT * FROM audit ORDER BY id DESC LIMIT 100"),
       sessions: await rows(
-        "SELECT s.id,actor,expires,device,at,region FROM team_sessions s LEFT JOIN devices d ON d.id=s.id WHERE expires>?",
+        "SELECT s.id,actor,expires,device,at,region FROM team_sessions s JOIN guard6 g ON s.id=g.id LEFT JOIN devices d ON d.id=s.id WHERE expires>? AND g.seen> (strftime('%s','now')*1000-1800000)",
         Date.now(),
       ),
       self: sessionId,
@@ -485,6 +486,7 @@ export async function admin3({
     await db.batch([
       q("DELETE FROM team_sessions WHERE id=?", x.id),
       q("DELETE FROM devices WHERE id=?", x.id),
+      q("DELETE FROM guard6 WHERE id=?", x.id),
     ]);
     return json();
   }

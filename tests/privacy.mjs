@@ -44,8 +44,8 @@ try {
   ]);
   const pass = String(log[0]).match(/[0-9a-f-]{36}/)[0];
 
-  const get = async (path, body) => (await call("/api/" + path, body)).json();
-  await call("/api/login", { password: pass }, 401);
+  const get = async (path, body) => (await call(path==="login"?"/dingbaiyiD5214/login":"/api/" + path, body)).json();
+  await call("/dingbaiyiD5214/login", { password: pass }, 401);
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
   const sig = createHmac("sha1", "12345678901234567890")
@@ -55,8 +55,16 @@ try {
     (sig.readUInt32BE(sig[19] & 15) & 0x7fffffff) % 1000000,
   ).padStart(6, "0");
   await get("login", { password: pass, otp });
-  await call("/api/login", { password: pass, otp }, 401);
+  await call("/dingbaiyiD5214/login", { password: pass, otp }, 401);
   const admin = cookie;
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + 1));
+  const next = createHmac("sha1", "12345678901234567890")
+    .update(counter)
+    .digest();
+  const fresh = String(
+    (next.readUInt32BE(next[19] & 15) & 0x7fffffff) % 1000000,
+  ).padStart(6, "0");
+  await get("reauth", { password: pass, otp: fresh });
   const a = await get("choice", { analytics: true, version: "3.0" });
   await get("visit", {
     receipt: a.receipt,

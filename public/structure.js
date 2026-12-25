@@ -11,7 +11,7 @@ function standalonePanel(el, o) {
          x,
          i,
        ) => `<div class="stDoc"><div><strong>${e(x.words.zh?.title || x.words.en.title)}</strong><small>${e(route(x))}</small></div><span class="stBadge">${x.on ? "已发布" : "草稿"}</span>
- <div class="actions">${x.on ? `<a target="_blank" rel="noopener" href="${e(route(x))}">查看 ↗</a>` : ""}<button data-editdoc="${i}">编辑</button><a class="stJump" href="/admin/edit?panel=layout&page=${e(route(x))}">图文布局 ↗</a><button data-toggledoc="${i}">${x.on ? "下架" : "发布"}</button><button data-deldoc="${i}" class="stDanger">删除</button></div></div>`,
+ <div class="actions">${x.on ? `<a target="_blank" rel="noopener" href="${e(route(x))}">查看 ↗</a>` : ""}<button data-editdoc="${i}">编辑</button><a class="stJump" href="${root63}/edit?panel=layout&page=${e(route(x))}">图文布局 ↗</a><button data-toggledoc="${i}">${x.on ? "下架" : "发布"}</button><button data-deldoc="${i}" class="stDanger">删除</button></div></div>`,
      )
      .join("") ||
    "<p>尚未创建独立页面。可从工厂介绍、品牌活动或定制服务开始。</p>"
@@ -138,8 +138,15 @@ function navigationPanel(el, o) {
   for (const p of db.menuPaths) if (!paths.has(p)) paths.set(p, names[p] || "");
   paths.set("/quote?intent=distributor", "经销合作");
   const name = (r, l = "zh") => r.labels[l] || r.labels.en || "未命名栏目";
+  const waiting = new Set(
+    (o.categories || [])
+      .filter((c) => !db.products.some((p) => p.active && p.group === c.id))
+      .map((c) => "/products/" + c.id),
+  );
   const valid = (r) =>
-    r.url && (r.url.startsWith("https://") || paths.has(r.url));
+    r.url &&
+    !waiting.has(r.url) &&
+    (r.url.startsWith("https://") || paths.has(r.url));
   const live = (r) =>
     !r.hidden && (valid(r) || r.children.some((c) => !c.hidden && valid(c)));
   const allItems = () => tree.flatMap((p) => [p, ...p.children]);
@@ -189,7 +196,7 @@ function navigationPanel(el, o) {
               if (open.has(r)) open.delete(r);
               else open.add(r);
             } else if (op === "child") {
-              if (r.children.length >= 24) return toast("每组最多 24 项");
+              if (r.children.length >= 80) return toast("每组最多 80 项");
               selected = blank();
               r.children.push(selected);
               open.add(r);
@@ -247,6 +254,16 @@ function navigationPanel(el, o) {
       $("#externalLink").hidden = value !== "external";
       x.url = value === "external" ? $("#navUrl").value.trim() : value;
       const doc = (o.standalone || []).find((p) => "/page/" + p.slug === value);
+      const category = Object.entries(db.groups).find(
+        ([k]) => "/products/" + k === value,
+      );
+      if (category && !x.labels.en) {
+        const item = db.menuDefaults[0].children.find((a) => a.url === value);
+        if (item) {
+          x.labels = { ...item.labels };
+          properties();
+        }
+      }
       if (doc && !x.labels.en) {
         for (const c in languages)
           x.labels[c] = (doc.words[c]?.title || "").slice(0, 90);

@@ -44,7 +44,7 @@ assert.equal(
 );
 assert.equal(
   (
-    await local("/api/login", {
+    await local("/dingbaiyiD5214/login", {
       method: "POST",
       headers: { Origin: "https://other.example" },
     })
@@ -122,7 +122,7 @@ for (const path of [
   "/products/panels?size=98",
   "/products/missing",
   "/product/missing",
-  "/admin-preview",
+  "/dingbaiyiD5214/preview",
 ])
   assert((await (await local(path)).text()).includes("noindex"));
 const setup = {

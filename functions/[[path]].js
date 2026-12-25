@@ -1,4 +1,15 @@
 import {
+  access,
+  alert6,
+  enabled,
+  scan,
+  police,
+  trackLogin,
+  securitySchema,
+  outcome,
+} from "../src/guard.js";
+import { groupMap, checkRemoval } from "../src/categories.js";
+import {
   pagePath,
   sitePages,
   defaultMenu,
@@ -38,9 +49,22 @@ import { langs, resolvePath } from "../src/languages.js";
 import { products, posts, settings, groups } from "../src/catalog.js";
 import { render, links, esc, brand } from "../src/render.js";
 
+import {
+  schema61,
+  configured,
+  sendRetry,
+  launchData,
+} from "../src/delivery.js";
+import { workspace, mediaId, visible62 } from "../src/workbench.js";
+import { schema62, salesEnv, tick62, desk62 } from "../src/dispatch.js";
+import { entry, previewPaths } from "../src/entry.js";
+import { schema63, monitorApi, signal63, policy63 } from "../src/monitor.js";
 const schema = [
+  ...schema63,
+  ...schema62,
   ...extraSchema,
   ...schema3,
+  ...securitySchema,
   "CREATE TABLE IF NOT EXISTS content(kind TEXT, id TEXT, body TEXT NOT NULL, PRIMARY KEY(kind,id))",
   "CREATE TABLE IF NOT EXISTS leads(id TEXT PRIMARY KEY, created TEXT, body TEXT, stage TEXT, notes TEXT, attachment TEXT, notify TEXT)",
   "CREATE TABLE IF NOT EXISTS assets(id TEXT PRIMARY KEY, mime TEXT, data BLOB, remote INTEGER)",
@@ -49,7 +73,8 @@ const schema = [
   "CREATE TABLE IF NOT EXISTS views(day TEXT PRIMARY KEY, n INTEGER)",
 ];
 const base = {
-  "Cache-Control": "no-store",
+  "Cache-Control": "private, no-store",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Frame-Options": "DENY",
@@ -98,7 +123,7 @@ const picture = (x) => {
     fail(400, "图片路径无效，请上传图片");
   return x;
 };
-function clean(kind, x) {
+function clean(kind, x, allowed = groups) {
   if (kind === "options") return config(x, str, picture, fail);
   if (kind === "settings") {
     const v = Object.fromEntries(
@@ -135,7 +160,21 @@ function clean(kind, x) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(v.id) || !v.name || !Number.isFinite(v.rank))
     fail(400, "请输入英文名和有效的英文短网址");
   if (kind === "products") {
-    if (!Object.hasOwn(groups, x.group)) fail(400, "分类代码无效");
+    for (const key of [
+      "benefits",
+      "installation",
+      "packaging",
+      "service",
+      "cnBenefits",
+      "cnInstallation",
+      "cnPackaging",
+      "cnService",
+    ])
+      v[key] = str(x[key], 2000);
+  }
+  if (kind === "products") {
+    if (typeof x.group !== "string" || !Object.hasOwn(allowed, x.group))
+      fail(400, "分类代码无效");
     v.group = x.group;
     v.specs = str(x.specs, 5500);
     v.sizes = str(x.sizes, 300).replaceAll("，", ",");
@@ -147,6 +186,25 @@ function clean(kind, x) {
     )
       fail(400, "E 系列尺寸与安装表绑定，请在源码中同步修改");
   } else if (kind === "posts") {
+    v.author = str(x.author, 90);
+    v.topic = str(x.topic, 90);
+    v.relatedIds = str(x.relatedIds, 480);
+    if (v.relatedIds && !/^[a-z0-9, -]+$/.test(v.relatedIds))
+      fail(400, "关联产品请填写英文短网址代码，逗号分隔");
+    if (
+      x.publishAt &&
+      !/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{3})?)?Z$/.test(x.publishAt)
+    )
+      fail(400, "定时发布时间格式错误");
+    if (x.publishAt && !Number.isFinite(Date.parse(x.publishAt))) fail();
+    v.publishAt = x.publishAt ? new Date(x.publishAt).toISOString() : "";
+    v.updated = str(x.updated, 10);
+    if (
+      v.updated &&
+      (!/^\d{4}-\d\d-\d\d$/.test(v.updated) ||
+        !Number.isFinite(Date.parse(v.updated)))
+    )
+      fail(400, "请核对更新日期");
     v.channel = x.channel === "news" ? "news" : "article";
     v.pinned = x.pinned === true;
     v.date = str(x.date, 10);
@@ -196,21 +254,41 @@ function merge(rows) {
 }
 async function setup(db) {
   try {
-    await db.prepare("SELECT version FROM v3installed LIMIT 1").first();
+    return (
+      (
+        await db
+          .prepare("SELECT value FROM monitor63 WHERE key='maintenance'")
+          .first()
+      )?.value === "on"
+    );
   } catch (err) {
     if (!String(err).includes("no such table")) throw err;
     await db.batch([
-      ...schema.map((sql) => db.prepare(sql)),
+      ...[...schema, ...schema61].map((sql) => db.prepare(sql)),
       db.prepare(
         "INSERT OR IGNORE INTO follow SELECT id,'管理员',substr(created,1,10),stage IN ('won','closed') FROM leads",
       ),
       db.prepare("INSERT OR IGNORE INTO v2installed VALUES(2)"),
       db.prepare("INSERT OR IGNORE INTO v3installed VALUES(3)"),
+      db.prepare("INSERT OR IGNORE INTO v6installed VALUES(6)"),
+      db.prepare("INSERT OR IGNORE INTO installed61 VALUES(61)"),
     ]);
   }
 }
 const day = () => new Date().toISOString().slice(0, 10);
-const adminPage = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>百壹独立站 · Dinbye</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/manage.css"><link rel="stylesheet" href="/v2.css"><script defer src="/crm.js"></script><script defer src="/pro.js"></script><link rel="stylesheet" href="/v3.css"><script defer src="/studio.js"></script><link rel="stylesheet" href="/modules.css"><script defer src="/structure.js"></script><script defer src="/optimize.js"></script><script defer src="/manage.js"></script></head><body><main id="panel">${brand} 正在载入…</main><dialog id="editor"></dialog><div id="notice" role="status" hidden></div></body></html>`;
+const privateHTML = (html) =>
+  new Response(
+    html.replace(/(src|href)="(\/[^"]+\.(?:js|css))"/g, '$1="$2?v=630"'),
+    {
+      headers: {
+        ...base,
+        "X-Robots-Tag": "noindex, nofollow",
+        "Referrer-Policy": "no-referrer",
+        "Content-Type": "text/html; charset=UTF-8",
+      },
+    },
+  );
+const adminPage = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>百壹独立站 · Dinbye</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/manage.css"><link rel="stylesheet" href="/v2.css"><script defer src="/crm.js"></script><script defer src="/pro.js"></script><link rel="stylesheet" href="/v3.css"><script defer src="/studio.js"></script><link rel="stylesheet" href="/modules.css"><script defer src="/categories.js"></script><script defer src="/structure.js"></script><script defer src="/optimize.js"></script><script defer src="/watch.js"></script><link rel="stylesheet" href="/shield.css"><script defer src="/shield.js"></script><script defer src="/launch.js"></script><script defer src="/desk.js"></script><link rel="stylesheet" href="/desk.css"><link rel="stylesheet" href="/monitor.css"><script defer src="/monitor.js"></script><script defer src="/manage.js"></script></head><body><main id="panel">${brand} 正在载入…</main><dialog id="editor"></dialog><div id="notice" role="status" hidden></div></body></html>`;
 function encodeAsset(buf) {
   const bytes = new Uint8Array(buf);
   if (bytes.toBase64) return bytes.toBase64();
@@ -232,7 +310,7 @@ function fileKind(buf) {
     return "image/webp";
   return "";
 }
-async function notify(env, db, record) {
+async function notify(env, db, record, initial = false) {
   const state = [];
   async function send(label, url, headers, payload) {
     try {
@@ -255,6 +333,23 @@ async function notify(env, db, record) {
       env.CRM_TOKEN ? { Authorization: "Bearer " + env.CRM_TOKEN } : {},
       record,
     );
+  const q = (sql, ...args) => db.prepare(sql).bind(...args);
+  if (initial && configured(env)) {
+    if (state.length)
+      await q(
+        "UPDATE leads SET notify=? WHERE id=?",
+        state.join(" / ") + " / 邮件 待发送",
+        record.id,
+      ).run();
+    return sendRetry(env, q, record.id);
+  }
+  if (!initial && configured(env)) {
+    const busy = await q(
+      "SELECT state FROM mail61 WHERE id=?",
+      record.id,
+    ).first();
+    if (busy && ["pending", "sending"].includes(busy.state)) return;
+  }
   if (env.RESEND_API_KEY && env.MAIL_FROM && env.MAIL_TO)
     await send(
       "邮件",
@@ -283,8 +378,20 @@ async function notify(env, db, record) {
     .prepare("UPDATE leads SET notify=? WHERE id=?")
     .bind(state.join(" / ") || "未配置通知", record.id)
     .run();
+  if (!initial && state.includes("邮件 已接受"))
+    await q("UPDATE mail61 SET state='accepted' WHERE id=?", record.id).run();
 }
 export async function onRequest(ctx) {
+  const state = {
+    env: ctx.env,
+    request: ctx.request,
+    waitUntil: (x) => ctx.waitUntil(x),
+  };
+  const result = await respond(state);
+  await outcome(state, result);
+  return result;
+}
+async function respond(ctx) {
   try {
     return await handle(ctx);
   } catch (err) {
@@ -303,7 +410,8 @@ export async function onRequest(ctx) {
     );
   }
 }
-async function handle({ request: r, env, waitUntil }) {
+async function handle(ctx) {
+  const { request: r, env, waitUntil } = ctx;
   const u = new URL(r.url),
     p = u.pathname.replace(/\/$/, "") || "/",
     db = env.DB,
@@ -311,19 +419,90 @@ async function handle({ request: r, env, waitUntil }) {
   if (!post && !["GET", "HEAD"].includes(r.method)) fail(405);
   if (post && r.headers.get("Origin") !== u.origin)
     fail(403, "来源不匹配", "Please submit from this site.");
-  if (p === "/admin/edit") return out(designShell);
-  if (p === "/admin") return out(adminPage);
+  if (/^\/(?:zh\/)?admin(?:-preview)?(?:\/|$)/i.test(p) || p === "/api/login")
+    return out("Not found", 404, "text/plain");
+  const subject = await access(env, r, p, u, fail);
+  if (p === entry + "/edit") return privateHTML(designShell);
+  if (p === entry)
+    return privateHTML(
+      env.LOGIN_TURNSTILE === "1"
+        ? adminPage.replace(
+            "</head>",
+            '<meta name="dinbye-check" content="' +
+              esc(env.TURNSTILE_SITE_KEY || "") +
+              '"></head>',
+          )
+        : adminPage,
+    );
   const origin = publicOrigin(env, u);
   if (p === "/robots.txt")
     return out(robotRules(origin, env.GPTBOT), 200, "text/plain");
-  if (db) await setup(db);
+  const paused = db && (await setup(db));
+  if (paused && p !== entry + "/login") {
+    if (
+      [
+        "/api/visit",
+        "/api/chat",
+        "/api/quote",
+        "/api/catalog",
+        "/api/choice",
+      ].includes(p)
+    )
+      return json(
+        { error: "网站维护中", en: "Maintenance in progress." },
+        503,
+        { "Retry-After": "600" },
+      );
+    if (!p.startsWith("/api/"))
+      return new Response(
+        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Dinbye · Maintenance</title><main style="max-width:640px;margin:18vh auto;padding:32px;font:18px/1.55 system-ui"><b style="color:#db4512">Dinbye</b><h1>We’ll be back soon.</h1><p>Our website is undergoing maintenance. Please try again later.</p><p lang="zh">网站维护中，请稍后再试。</p></main></html>',
+        {
+          status: 503,
+          headers: {
+            ...base,
+            "Retry-After": "600",
+            "Content-Type": "text/html; charset=UTF-8",
+          },
+        },
+      );
+  }
   const query = (sql, ...args) => db.prepare(sql).bind(...args);
   const data = async () =>
     merge(db ? (await db.prepare("SELECT * FROM content").all()).results : []);
   const fileId = p.split("/").at(-1);
+  async function review(x) {
+    if (!env.SCANNER) fail(409, "请先配置扫描服务");
+    const bytes = x.remote
+      ? await (await env.FILES?.get(x.id))?.arrayBuffer()
+      : typeof x.data === "string"
+        ? Uint8Array.from(atob(x.data), (c) => c.charCodeAt(0))
+        : new Uint8Array(x.data);
+    if (!bytes) fail(404);
+    const status = await scan(env, x.mime, bytes);
+    await query(
+      "INSERT OR REPLACE INTO file6 VALUES(?,?,?,?)",
+      x.id,
+      bytes.byteLength,
+      status,
+      new Date().toISOString(),
+    ).run();
+    return status;
+  }
   async function getFile() {
     const x = await query("SELECT * FROM assets WHERE id=?", fileId).first();
     if (!x) fail(404);
+    if (fileId.startsWith("private-")) {
+      const row = await query(
+        "SELECT status FROM file6 WHERE id=?",
+        fileId,
+      ).first();
+      if (["pending", "blocked"].includes(row?.status))
+        fail(423, "附件已隔离，请在安全设置查看扫描结果");
+      if (row?.status !== "clean" && env.SCANNER) {
+        const check = await review(x);
+        if (check !== "clean") fail(423, "附件未通过扫描，已隔离");
+      }
+    }
     let body = x.data;
     if (!x.remote) {
       if (typeof body === "string") {
@@ -354,20 +533,45 @@ async function handle({ request: r, env, waitUntil }) {
                 x.mime.split("/")[1] +
                 '"',
             }
-          : { "Cache-Control": "public,max-age=604800,immutable" }),
+          : mediaId.test(fileId)
+            ? {
+                "Cache-Control": "private, no-store",
+                ...(x.mime === "application/pdf"
+                  ? {
+                      "Content-Disposition":
+                        "attachment; filename=Dinbye-certificate.pdf",
+                    }
+                  : {}),
+              }
+            : { "Cache-Control": "public,max-age=604800,immutable" }),
       },
     });
   }
-  if (/^\/media\/[a-f0-9-]{36}$/.test(p) && db) return getFile();
-  if (!p.startsWith("/api/")) {
+  if (/^\/media\/[a-f0-9-]{36}$/.test(p) && db) {
+    if (
+      mediaId.test(fileId) &&
+      !(await data()).options.work62?.gallery?.some(
+        (x) => x.id === fileId && visible62(x),
+      )
+    )
+      fail(404);
+    return getFile();
+  }
+  if (p === "/api/retry-tick" && post && db)
+    return tick62({ q: query, env, r, u, digest, secretMatch, fail, json });
+  if (!p.startsWith("/api/") && p !== entry + "/login") {
     if (post) fail(405);
-    const preview = p === "/admin-preview" || p === "/zh/admin-preview";
-    if (preview) u.pathname = p.startsWith("/zh/") ? "/zh/" : "/";
+    const preview = previewPaths.includes(p);
+    if (preview) u.pathname = p === previewPaths[1] ? "/zh/" : "/";
     const d = await data(),
       prod = d.products.filter((x) => x.active),
-      blog = d.posts.filter((x) => x.active);
+      blog = d.posts.filter(
+        (x) =>
+          x.active && (!x.publishAt || Date.parse(x.publishAt) <= Date.now()),
+      );
     const options = {
       ...d.options,
+      hideAttachment: !db || !(await enabled(env, query)),
       origin,
       preview,
       mail: !!(env.RESEND_API_KEY && env.MAIL_FROM),
@@ -389,7 +593,7 @@ async function handle({ request: r, env, waitUntil }) {
         sitemap(
           origin,
           [
-            ...links(prod, blog),
+            ...links(prod, blog, groupMap(options, prod)),
             ...publishedPaths(v),
             ...sitePages(options).map(pagePath),
           ],
@@ -442,6 +646,7 @@ async function handle({ request: r, env, waitUntil }) {
   if (p === "/api/catalog" && !post) {
     const d = await data();
     return json({
+      groups: groupMap(d.options, d.products),
       products: d.products.filter((x) => x.active),
       email: d.settings.email,
       phone: d.settings.phone,
@@ -476,7 +681,17 @@ async function handle({ request: r, env, waitUntil }) {
       db.batch([
         query("DELETE FROM limits WHERE expires<?", now()),
         query("DELETE FROM sessions WHERE expires<?", now()),
-        query("DELETE FROM team_sessions WHERE expires<?", now()),
+        query(
+          "DELETE FROM team_sessions WHERE expires<? OR id IN (SELECT id FROM guard6 WHERE seen<=?)",
+          now(),
+          now() - 1800000,
+        ),
+        query(
+          "DELETE FROM guard6 WHERE id NOT IN (SELECT id FROM team_sessions)",
+        ),
+        query(
+          "DELETE FROM devices WHERE id NOT IN (SELECT id FROM team_sessions)",
+        ),
       ]),
     );
     if (result.n > n)
@@ -486,7 +701,14 @@ async function handle({ request: r, env, waitUntil }) {
         "Too many requests. Please try later.",
       );
   }
+  let disposition = "";
   async function asset(file, priv, pdf = false, fixed = "") {
+    if (priv && !fixed && !(await enabled(env, query)))
+      fail(
+        409,
+        "已暂停附件，请移除文件再提交",
+        "Attachments are paused. Please remove the file and try again.",
+      );
     if (!file?.size || file.size > max)
       fail(413, "文件为空或过大", "Empty file or file too large.");
     const buf = await file.arrayBuffer(),
@@ -498,25 +720,36 @@ async function handle({ request: r, env, waitUntil }) {
       (priv && mime === "image/webp")
     )
       fail(400, "文件格式无效", "Use a valid PDF, JPG or PNG.");
-    if (env.SCANNER) {
-      const scan = await env.SCANNER.fetch("https://scanner.internal/scan", {
-        method: "POST",
-        headers: { "Content-Type": mime },
-        body: buf,
-      });
-      if (!scan.ok || (await scan.json()).clean !== true)
-        fail(400, "附件未通过扫描", "File could not be cleared.");
+    const result = env.SCANNER ? await scan(env, mime, buf) : "basic";
+    if (priv) disposition = result;
+    if (result !== "clean" && result !== "basic") {
+      waitUntil(alert6(query, env, "附件扫描异常", result));
+      if (!priv || fixed)
+        fail(400, "文件未通过扫描", "File could not be cleared.");
+      if (result === "blocked") {
+        await report(query, "系统", "拦截文件", "已丢弃");
+        return "";
+      }
     }
     const id = fixed || (priv ? "private-" : "") + uid(),
       remote = !!env.FILES;
     if (remote) await env.FILES.put(id, buf);
-    await query(
-      "INSERT INTO assets VALUES(?,?,?,?)",
-      id,
-      mime,
-      remote ? null : encodeAsset(buf),
-      Number(remote),
-    ).run();
+    await db.batch([
+      query(
+        "INSERT INTO assets VALUES(?,?,?,?)",
+        id,
+        mime,
+        remote ? null : encodeAsset(buf),
+        Number(remote),
+      ),
+      query(
+        "INSERT OR REPLACE INTO file6 VALUES(?,?,?,?)",
+        id,
+        file.size,
+        result,
+        new Date().toISOString(),
+      ),
+    ]);
     return id;
   }
   if (post && ["/api/choice", "/api/confirm", "/api/rights"].includes(p))
@@ -657,33 +890,109 @@ async function handle({ request: r, env, waitUntil }) {
           : "C";
     const id = uid(),
       created = new Date().toISOString(),
-      file = form.get("file"),
-      attachment = file?.size ? await asset(file, true) : "";
-    await db.batch([
-      query(
-        "INSERT INTO leads VALUES(?,?,?,?,?,?,?)",
+      file = form.get("file");
+    const nonce = String(form.get("requestId") || "");
+    if (nonce && !/^[0-9a-f-]{36}$/i.test(nonce)) fail();
+    const ticket = nonce
+      ? await digest(
+          JSON.stringify([
+            nonce,
+            values.email,
+            values.message,
+            values.product,
+            values.quantity,
+            values.size,
+            values.intent,
+            file?.name,
+            file?.size,
+          ]),
+        )
+      : "";
+    if (ticket) {
+      await query("DELETE FROM submitted61 WHERE until<?", now()).run();
+      const yes = await query(
+        "INSERT OR IGNORE INTO submitted61 VALUES(?,?,?,'working') RETURNING id",
+        ticket,
         id,
-        created,
-        JSON.stringify(values),
-        "new",
-        "",
-        attachment,
-        "处理中",
-      ),
-      flowSQL(query, id, env),
-    ]);
+        now() + 120000,
+      ).first();
+      if (!yes) {
+        const prior = await query(
+          "SELECT id,outcome FROM submitted61 WHERE ticket=?",
+          ticket,
+        ).first();
+        if (prior && prior.outcome !== "working")
+          return json({ id: prior.id, disposition: prior.outcome }, 201);
+        fail(
+          409,
+          "上一笔仍在处理，请稍后核对",
+          "Your request is still processing. Please retry shortly.",
+        );
+      }
+    }
+    const sale = await salesEnv(query, env);
+    let attachment;
+    try {
+      attachment = file?.size ? await asset(file, true) : "";
+      await db.batch([
+        query(
+          "INSERT INTO leads VALUES(?,?,?,?,?,?,?)",
+          id,
+          created,
+          JSON.stringify(values),
+          "new",
+          "",
+          attachment,
+          "处理中",
+        ),
+        flowSQL(query, id, env),
+        ...(configured(sale)
+          ? [
+              query(
+                "INSERT INTO mail61 SELECT id,0,?,'pending',owner,due FROM follow WHERE id=?",
+                now(),
+                id,
+              ),
+            ]
+          : []),
+        ...(ticket
+          ? [
+              query(
+                "UPDATE submitted61 SET outcome=?,until=? WHERE ticket=? AND id=?",
+                disposition,
+                now() + 86400000,
+                ticket,
+                id,
+              ),
+            ]
+          : []),
+      ]);
+    } catch (err) {
+      if (ticket)
+        await query(
+          "DELETE FROM submitted61 WHERE ticket=? AND id=? AND outcome='working'",
+          ticket,
+          id,
+        ).run();
+      throw err;
+    }
     const assignment = await query(
       "SELECT owner,due FROM follow WHERE id=?",
       id,
     ).first();
     waitUntil(
-      notify(env, db, {
-        id,
-        created,
-        ...values,
-        ...assignment,
-        attachment: !!attachment,
-      }),
+      notify(
+        sale,
+        db,
+        {
+          id,
+          created,
+          ...values,
+          ...assignment,
+          attachment: !!attachment,
+        },
+        true,
+      ),
     );
     if (values.marketing)
       waitUntil(
@@ -706,7 +1015,7 @@ async function handle({ request: r, env, waitUntil }) {
             ". Please include it when contacting our team.",
         ),
       );
-    return json({ id }, 201);
+    return json({ id, disposition }, 201);
   }
   const password = env.ADMIN_PASSWORD;
   if (!password || password.length < 16)
@@ -721,25 +1030,59 @@ async function handle({ request: r, env, waitUntil }) {
   const region = r.cf?.country || "-",
     device = (r.headers.get("User-Agent") || "").slice(0, 140);
   const session = async (value) =>
-    digest(value + ":" + JSON.stringify(members));
+    digest(
+      JSON.stringify([
+        entry,
+        value,
+        members,
+        subject || "",
+        env.REQUIRE_OTP || "",
+      ]),
+    );
   const cookie = (value, seconds) => ({
     "Set-Cookie": `dinbye=${value}; Path=/api/; HttpOnly; SameSite=Strict; Max-Age=${seconds}${u.protocol === "https:" ? "; Secure" : ""}`,
   });
-  if (p === "/api/login" && post) {
+  if (p === entry + "/login" && post) {
     await limit("login", 10, 600000);
     const b = await r.json();
+    if (
+      env.REQUIRE_OTP &&
+      !["admin", "all", "optional"].includes(env.REQUIRE_OTP)
+    )
+      fail(503, "请检查 REQUIRE_OTP 设置");
+    if (env.LOGIN_TURNSTILE === "1") {
+      if (!env.TURNSTILE_SITE_KEY || !env.TURNSTILE_SECRET)
+        fail(503, "请配齐后台人机验证");
+      await verify(env, r, b.proof, fail, "admin_login");
+    }
+    async function warn() {
+      const n = await query(
+        "SELECT count(*) n FROM audit WHERE event IN ('登录失败','动态验证失败') AND at>=?",
+        new Date(now() - 600000).toISOString(),
+      ).first();
+      if (n.n >= 5)
+        await alert6(query, env, "登录异常", "10 分钟内累计至少 5 次失败", r);
+    }
     let member;
     for (const entry of members)
       if (await secretMatch(str(b.password, 512), entry.password))
         member = entry;
     if (!member) {
       await report(query, "访客", "登录失败", region);
-      fail(401, "管理密码错误");
+      waitUntil(warn());
+      fail(401, "登录凭据无效");
     }
     try {
+      if (
+        !member.otp &&
+        (env.REQUIRE_OTP === "all" ||
+          (env.REQUIRE_OTP === "admin" && member.role === "admin"))
+      )
+        fail(403, "需配置本账号动态验证码密钥");
       await verifyOtp(member.otp, b.otp, member.name, query, fail);
     } catch (err) {
       await report(query, member.name, "动态验证失败", region);
+      waitUntil(warn());
       throw err;
     }
     const v = uid() + uid();
@@ -751,6 +1094,18 @@ async function handle({ request: r, env, waitUntil }) {
       now() + 28800000,
     ).run();
     const sid = await session(v);
+    await query("INSERT INTO guard6 VALUES(?,?,0)", sid, now()).run();
+    waitUntil(policy63(query, env, members, r));
+    await trackLogin(
+      query,
+      env,
+      device,
+      region,
+      member.name,
+      digest,
+      waitUntil,
+      r,
+    );
     await query(
       "INSERT INTO devices VALUES(?,?,?,?)",
       sid,
@@ -761,11 +1116,13 @@ async function handle({ request: r, env, waitUntil }) {
     await report(query, member.name, "登录成功", region + " · " + device);
     if (env.LOGIN_ALERT === "1")
       waitUntil(
-        sendMail(
+        signal63(
+          query,
           env,
-          env.MAIL_TO,
-          "Dinbye | Sign-in",
-          member.name + " · " + region + " · " + device,
+          "登录成功",
+          member.name + " · " + region,
+          "info",
+          r,
         ),
       );
     return json({ ok: true }, 200, cookie(v, 28800));
@@ -779,6 +1136,94 @@ async function handle({ request: r, env, waitUntil }) {
     ).first());
   if (!who) fail(401, "请登录后台");
   const { role, actor } = who;
+  const sid = await session(token);
+  ctx.request63 = r;
+  const gate = await police({
+    q: query,
+    env,
+    r,
+    p,
+    actor,
+    role,
+    sid,
+    fail,
+    json,
+    post,
+    member: members.find((m) => m.name === actor),
+    limit,
+    secretMatch,
+    db,
+    waitUntil,
+    ctx,
+  });
+  if (gate) return gate;
+  if (p === "/api/monitor") {
+    if (role !== "admin") fail(403);
+    return monitorApi({ q: query, env, r, actor, post, fail, json, limit, db });
+  }
+  if (
+    p === "/api/workspace" ||
+    p === "/api/dispatch" ||
+    p.startsWith("/api/showfile/")
+  ) {
+    if (role !== "admin") fail(403);
+    if (p === "/api/workspace")
+      return workspace({
+        r,
+        db,
+        q: query,
+        actor,
+        fail,
+        json,
+        digest,
+        data,
+        clean,
+        str,
+        asset,
+        post,
+        uid,
+      });
+    if (p === "/api/dispatch")
+      return desk62({
+        q: query,
+        env,
+        u,
+        r,
+        post,
+        actor,
+        limit,
+        json,
+        fail,
+        digest,
+        secretMatch,
+      });
+    if (post || !mediaId.test(fileId)) fail(404);
+    return getFile();
+  }
+  if (p === "/api/launch" && !post) {
+    if (role !== "admin") fail(403);
+    return json(await launchData(query, await salesEnv(query, env), u));
+  }
+  if (p === "/api/resend" && post && role === "admin") {
+    const input = await r.clone().json();
+    const pending = await query(
+      "SELECT state FROM mail61 WHERE id=?",
+      input.id,
+    ).first();
+    if (pending && ["sending", "pending"].includes(pending.state)) {
+      const sale = await salesEnv(query, env);
+      if (!configured(sale)) fail(409, "请先恢复邮件配置");
+      const result = await sendRetry(sale, query, input.id);
+      if (!result) fail(409, "邮件已排队，稍后再试");
+      return json({ result });
+    }
+  }
+  if (p === "/api/rescan" && post) {
+    const { id } = await r.json();
+    const a = await query("SELECT * FROM assets WHERE id=?", id).first();
+    if (!a || !a.id.startsWith("private-")) fail(404);
+    return json({ status: await review(a) });
+  }
   if (["/api/visual", "/api/visual-access"].includes(p)) {
     if (role !== "admin" && role !== "editor") fail(403, "权限不足");
     const response = await designAPI({
@@ -885,10 +1330,11 @@ async function handle({ request: r, env, waitUntil }) {
   )
     fail(403, "权限不足");
   if (p === "/api/logout" && post) {
-    await query(
-      "DELETE FROM team_sessions WHERE id=?",
-      await session(token),
-    ).run();
+    await db.batch(
+      ["guard6", "devices", "team_sessions"].map((t) =>
+        query("DELETE FROM " + t + " WHERE id=?", sid),
+      ),
+    );
     return json({}, 200, cookie("", 0));
   }
   if (p === "/api/state" && !post) {
@@ -914,14 +1360,16 @@ async function handle({ request: r, env, waitUntil }) {
     ]);
     return json({
       ...d,
+      options:
+        role === "admin" ? d.options : { ...d.options, work62: undefined },
       settingsVersion: await digest(JSON.stringify(d.options)),
-      groups,
+      groups: groupMap(d.options),
       role,
       actor,
       owners: ["管理员", ...ownerNames(env)],
-      turnstile: !!env.TURNSTILE_SECRET,
+      turnstile: !!(env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY),
       links: [
-        ...links(d.products, d.posts),
+        ...links(d.products, d.posts, groupMap(d.options)),
         ...publishedPaths(d.options.v3),
         ...sitePages(d.options, true).map(pagePath),
       ],
@@ -930,6 +1378,7 @@ async function handle({ request: r, env, waitUntil }) {
         ...links(
           d.products.filter((x) => x.active),
           d.posts.filter((x) => x.active),
+          groupMap(d.options),
         ),
         ...publishedPaths(d.options.v3),
         ...sitePages(d.options).map(pagePath),
@@ -946,12 +1395,13 @@ async function handle({ request: r, env, waitUntil }) {
       features: {
         r2: !!env.FILES,
         otp: !!members.find((m) => m.name === actor)?.otp,
+        stepUp: true,
         scan: !!env.SCANNER,
         alerts: env.LOGIN_ALERT === "1",
         ack: env.ACK_MAIL === "1",
         ai: !!env.AI,
         crm: !!env.CRM_WEBHOOK,
-        mail: !!(env.RESEND_API_KEY && env.MAIL_FROM && env.MAIL_TO),
+        mail: configured(await salesEnv(query, env)),
       },
     });
   }
@@ -983,7 +1433,7 @@ async function handle({ request: r, env, waitUntil }) {
       fail,
       str,
       clean,
-      notify,
+      notify: async (e, ...args) => notify(await salesEnv(query, e), ...args),
       waitUntil,
       asset,
       data,
@@ -1036,9 +1486,30 @@ async function handle({ request: r, env, waitUntil }) {
       items.length > 80
     )
       fail();
-    const values = items.map((v) => clean(kind, v));
+    const context = ["products", "options"].includes(kind)
+      ? await data()
+      : null;
+    if (kind === "products" && x.baseProducts) {
+      for (const item of items) {
+        const prev = context.products.find((p) => p.id === item.id);
+        if (
+          !prev ||
+          JSON.stringify(prev) !== JSON.stringify(x.baseProducts[item.id])
+        )
+          fail(409, "产品已由其他窗口修改，请先保留资料再刷新");
+      }
+    }
+    const allowed = context ? groupMap(context.options) : groups;
+    const values = items.map((v) => clean(kind, v, allowed));
     if (kind === "options") {
-      const existing = (await data()).options;
+      const existing = context.options;
+      for (const val of values) {
+        if (existing.work62) val.work62 = existing.work62;
+        else delete val.work62;
+      }
+      for (const val of values)
+        if (!val.showcase || role !== "admin")
+          val.showcase = existing.showcase || {};
       for (const val of values) {
         if (
           x.settingsVersion &&
@@ -1051,6 +1522,9 @@ async function handle({ request: r, env, waitUntil }) {
           val.standalone = existing.standalone || [];
           val.topMenu = existing.topMenu ?? null;
         }
+        if (!x.settingsVersion || !val.categories)
+          val.categories = existing.categories || [];
+        checkRemoval(existing, val, context.products, fail);
         prunePages(existing, val);
       }
     }

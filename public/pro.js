@@ -1,4 +1,11 @@
 const panels2 = {
+  monitor: "安全监控中心",
+  workbench: "上线工作台",
+  launch: "上线检查中心",
+  guide: "域名与邮箱",
+  company61: "企业与联系",
+  audit61: "产品资料核查",
+  categories: "产品分类",
   standalone: "独立页面",
   navigation: "顶部导航",
   layout: "页面布局",
@@ -6,7 +13,7 @@ const panels2 = {
   keywords: "关键词优化",
   privacy: "隐私中心",
   policies: "政策管理",
-  security: "安全中心",
+  security: "安全设置",
   brand: "品牌与市场",
   assets: "素材与菜单",
   marketing: "渠道与 SEO 检查",
@@ -23,6 +30,8 @@ const panels2 = {
 const scopes = {
   admin: Object.keys(panels2),
   editor: [
+    "audit61",
+    "categories",
     "standalone",
     "navigation",
     "layout",
@@ -255,7 +264,7 @@ function builder(el, o) {
       "news",
     );
   const order = [...new Set([...o.modules, ...Object.keys(blocks)])];
-  el.innerHTML = `<div class="box journalHead"><strong>新增图文、相册、产品和新闻模块</strong><a href="/admin/edit?panel=layout" class="btn small">进入页面布局 →</a></div><div class="designer"><div class="box"><div class="row"><h3>页面结构</h3><small>拖动或点箭头排序</small></div><div id="blocks">${order.map((k) => `<div draggable="true" data-key="${k}"><span>⠿</span><label><input type="checkbox" ${o.modules.includes(k) ? "checked" : ""}> ${blocks[k]}</label><button data-up>↑</button><button data-down>↓</button></div>`).join("")}</div><div class="row">主题色 <input type="color" id="color" value="${o.accent}"></div><label>图片圆角<input type="range" min="0" max="36" value="${o.radius}" id="radius"></label><label>桌面产品列数${selector("columns", { 2: 2, 3: 3, 4: 4 }, String(o.columns))}</label></div><div class="box"><div class="row"><h3>实时预览</h3><small>仅保存后生效</small></div><div id="stage"><iframe title="装修预览" src="/admin-preview"></iframe></div></div></div>
+  el.innerHTML = `<div class="box journalHead"><strong>新增图文、相册、产品和新闻模块</strong><a href="${root63}/edit?panel=layout" class="btn small">进入页面布局 →</a></div><div class="designer"><div class="box"><div class="row"><h3>页面结构</h3><small>拖动或点箭头排序</small></div><div id="blocks">${order.map((k) => `<div draggable="true" data-key="${k}"><span>⠿</span><label><input type="checkbox" ${o.modules.includes(k) ? "checked" : ""}> ${blocks[k]}</label><button data-up>↑</button><button data-down>↓</button></div>`).join("")}</div><div class="row">主题色 <input type="color" id="color" value="${o.accent}"></div><label>图片圆角<input type="range" min="0" max="36" value="${o.radius}" id="radius"></label><label>桌面产品列数${selector("columns", { 2: 2, 3: 3, 4: 4 }, String(o.columns))}</label></div><div class="box"><div class="row"><h3>实时预览</h3><small>仅保存后生效</small></div><div id="stage"><iframe title="装修预览" src="${root63}/preview"></iframe></div></div></div>
  <form id="profile" class="box form">${text2("banner", "自定义模块 · 英文，支持 ## 标题和 - 列表", o.banner)}${text2("bannerCn", "自定义模块 · 中文", o.bannerCn)}<h3 class="span">公司与服务 · 显示在关于页面</h3>${[
    ["company", "公司全称"],
    ["address", "地址"],
@@ -583,27 +592,29 @@ async function backupPanel(el) {
  <div class="box"><h3>自动内容快照</h3><p>保存或删除内容前自动保留最近 12 个版本。回滚不影响客户与询盘。</p>${list.map((x) => `<div class="record"><div>${e(x.label)}<small>${e(x.actor)} · ${e(new Date(x.created).toLocaleString())}</small></div><button data-snapshot="${e(x.id)}">恢复此版本</button></div>`).join("") || "首次编辑后生成快照"}</div>`;
   $("#archive").parentElement.insertAdjacentHTML(
     "beforebegin",
-    '<label>备份密码或自动备份密钥<input id="pass3" type="password" autocomplete="new-password" placeholder="导出时可选，至少 16 位。请在别处保存密码。"></label>',
+    '<label>备份密码或自动备份密钥<input id="pass3" type="password" autocomplete="new-password" placeholder="导出须至少 16 位，妥善保管"></label><details><summary>恢复分批归档时选择加密分片目录</summary><label>选择下载的 parts 文件夹，清单请在下方单独选择<input type="file" id="archiveParts" webkitdirectory multiple></label></details>',
   );
   $("#archive").onclick = guard(async () => {
+    const secret = $("#pass3").value;
+    if (secret.length < 16) throw Error("请先设置至少 16 位的独立备份密码");
     const state = await api("export");
     for (const [i, x] of state.assets.entries()) {
       $("#progress").textContent =
         "正在备份文件 " + (i + 1) + " / " + state.assets.length;
       const res = await fetch(
-        (x.id.startsWith("private-") ? "/api/files/" : "/media/") + x.id,
+        (x.id.startsWith("private-")
+          ? "/api/files/"
+          : x.id.startsWith("d62bcafe-")
+            ? "/api/showfile/"
+            : "/media/") + x.id,
       );
+      if (res.status === 423)
+        throw Error("有隔离文件，备份中止，请在安全设置处理");
       if (!res.ok || res.headers.get("content-type") !== x.mime)
         throw Error("文件读取失败，已中止备份 " + x.id);
       x.file = await blobData(await res.blob());
     }
-    const secret = $("#pass3").value;
-    if (!secret && !confirm("未填写密码，是否仍要导出敏感资料明文备份？"))
-      return;
-    downloadJSON(
-      secret ? await protect3(state, secret) : state,
-      secret ? "Dinbye-locked" : "Dinbye-backup",
-    );
+    downloadJSON(await protect3(state, secret), "Dinbye-locked");
     $("#progress").textContent = "备份已生成";
   });
   $("#restore").onclick = guard(async () => {
@@ -617,17 +628,52 @@ async function backupPanel(el) {
       !Array.isArray(state.content)
     )
       throw Error("请选择 V2 或 V3 备份");
-    const files = state.assets;
+    const files = state.assets,
+      key = $("#pass3").value;
+    const parts = state.parts
+      ? new Map([...$("#archiveParts").files].map((f) => [f.name, f]))
+      : null;
+    const read = async (x) => {
+      const file = parts.get(x.part);
+      if (!file) throw Error("缺少加密分片 " + x.part + "，请选择完整目录");
+      const bytes = await file.arrayBuffer();
+      const hash = Array.from(
+        new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+        (n) => n.toString(16).padStart(2, "0"),
+      ).join("");
+      if (hash + ".json" !== x.part) throw Error("分片校验失败 " + x.part);
+      const val = await protect3(
+        JSON.parse(new TextDecoder().decode(bytes)),
+        key,
+        "open",
+      );
+      if (
+        val.id !== x.id ||
+        val.mime !== x.mime ||
+        !val.file?.startsWith("data:" + x.mime + ";base64,")
+      )
+        throw Error("文件与清单不符");
+      return val.file;
+    };
+    if (parts)
+      for (const [i, x] of files.entries()) {
+        $("#progress").textContent =
+          "预检分片 " + (i + 1) + " / " + files.length;
+        await read(x);
+      }
+    delete state.parts;
     delete state.assets;
     if (new Blob([JSON.stringify(state)]).size > 7950000)
       throw Error("数据过大，请改用 D1 备份恢复");
     if (
       !confirm(
-        "这会覆盖网站内容，并补充现有数据库中缺失的询盘和记录。同编号业务记录保留现值。仅恢复自己信任的备份。",
+        `恢复预览 · 内容 ${state.content.length} 条，询盘 ${state.leads?.length || 0} 条，文件 ${files.length} 个。` +
+          "这会覆盖网站内容，并补充现有数据库中缺失的询盘和记录。同编号业务记录保留现值。仅恢复自己信任的备份。",
       )
     )
       return;
     for (const [i, x] of files.entries()) {
+      if (parts) x.file = await read(x);
       if (
         !/^data:(application\/pdf|image\/(png|jpeg|webp));base64,/.test(x.file)
       )
@@ -639,6 +685,7 @@ async function backupPanel(el) {
       fd.append("id", x.id);
       fd.append("file", new Blob([buf], { type: x.mime }), "upload");
       await api("import-asset", fd);
+      delete x.file;
       $("#progress").textContent = "已核对 " + (i + 1) + " 个文件";
     }
     await api("restore", { ...state, confirm: "RESTORE" });
@@ -676,9 +723,11 @@ async function crmPanel(el) {
   const tasks = list
     .map(({ body, ...other }) => ({ ...JSON.parse(body), ...other }))
     .sort((a, b) => (a.due || "").localeCompare(b.due));
-  const customers = new Map();
+  const customers = new Map(),
+    frequency = new Map();
   for (const row of tasks) {
     const key = row.email.trim().toLowerCase();
+    frequency.set(key, (frequency.get(key) || 0) + 1);
     if (!customers.has(key) || customers.get(key).created < row.created)
       customers.set(key, row);
   }
@@ -690,7 +739,7 @@ async function crmPanel(el) {
   ]
     .map(([x, n]) => `<div class="box">${x}<strong>${n}</strong></div>`)
     .join("")}</div>
- <div class="box"><div class="actions">${selector("mode", { todo: "待跟进", today: "今天到期", overdue: "已逾期", all: "全部任务", clients: "按邮箱查看客户" })}${selector("assignee", { "": "全部负责人", ...Object.fromEntries(db.owners.map((v) => [v, v])) })}<input type="search" id="crmSearch" placeholder="邮箱 / 客户 / 产品"></div><div id="tasks"></div></div>
+ <div class="box"><div class="actions">${selector("mode", { todo: "待跟进", today: "今天到期", overdue: "已逾期", all: "全部任务", clients: "按邮箱查看客户", repeat: "重复询盘邮箱（" + [...frequency.values()].filter((n) => n > 1).length + "）" })}${selector("assignee", { "": "全部负责人", ...Object.fromEntries(db.owners.map((v) => [v, v])) })}<input type="search" id="crmSearch" placeholder="邮箱 / 客户 / 产品"></div><div id="tasks"></div></div>
  <div class="box"><h3>百壹 CRM 5.3 桌面版</h3><p>选择桌面 CRM 最新完整 JSON 备份。浏览器在本地合并全部询盘，下载新文件，不上传原备份。返回桌面版后先备份再导入新文件。</p><div class="actions"><input id="mergeFile" type="file" accept=".json"><button class="btn" id="merge">生成合并副本</button></div></div>`;
   function display() {
     const mode = $("[name=mode]").value,
@@ -699,6 +748,8 @@ async function crmPanel(el) {
     const lines = (mode === "clients" ? [...customers.values()] : tasks).filter(
       (x) =>
         (!owner || x.owner === owner) &&
+        (mode !== "repeat" ||
+          frequency.get(x.email.trim().toLowerCase()) > 1) &&
         (mode !== "todo" || !x.done) &&
         (mode !== "today" || (!x.done && x.due === today)) &&
         (mode !== "overdue" || (!x.done && x.due < today)) &&
@@ -725,6 +776,7 @@ async function crmPanel(el) {
   $("#merge").onclick = guard(async () => {
     const f = $("#mergeFile").files[0];
     if (!f) throw Error("请先选择完整备份");
+    await api("export-log", {});
     downloadJSON(
       dinbyeMerge(JSON.parse(await f.text()), list),
       "BaiyiCRM-Dinbye",
@@ -814,7 +866,14 @@ async function renderExtra() {
   )
     return studio3(el, o);
   const fn = {
+    monitor: monitorPanel63,
+    workbench: workbench62,
+    launch: launch61,
+    guide: domain61,
+    company61,
+    audit61,
     builder,
+    categories: categoryPanel,
     standalone: standalonePanel,
     navigation: navigationPanel,
     keywords: keywordPanel,

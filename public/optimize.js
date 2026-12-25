@@ -155,7 +155,7 @@ function keywordPanel(el, o) {
     }
     const path = value.slug ? geo() + "/p/" + value.slug : key();
     at("kwOnline").href = path;
-    at("kwEdit").href = "/admin/edit?page=" + encodeURIComponent(key());
+    at("kwEdit").href = root63+"/edit?page=" + encodeURIComponent(key());
     at("kwEdit").hidden =
       !/^\/($|(?:products?|page|solutions|news|articles|resources|quote|downloads|about)(?:\/|$))/.test(
         f.route.value,
