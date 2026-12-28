@@ -482,7 +482,7 @@ async function launch61(el, o) {
     ],
   ];
   const n = list.filter((v) => v[1]).length;
-  el.innerHTML = `<div class="box d61head"><small>DINBYE　 /　上线检查　·　6.3.0</small><h3>${n} / ${list.length} 项符合建议条件</h3><progress value="${n}" max="${list.length}"></progress><p>检查当前环境　${e(x.site)}。配置存在不等同于服务可用，按业务选择可选项。</p><button id="again61">重新检查</button></div>
+  el.innerHTML = `<div class="box d61head"><small>DINBYE　 /　上线检查　·　6.4.0</small><h3>${n} / ${list.length} 项符合建议条件</h3><progress value="${n}" max="${list.length}"></progress><p>检查当前环境　${e(x.site)}。配置存在不等同于服务可用，按业务选择可选项。</p><button id="again61">重新检查</button></div>
  <div class="box"><h3>业务通知记录 · V6.1 新询盘</h3><div class="sMetrics">${[
    ["服务商已接受", x.queue.accepted],
    ["待处理或重试", x.queue.waiting],
@@ -500,9 +500,9 @@ async function launch61(el, o) {
 }
 function domain61(el) {
   el.innerHTML = `<div class="box"><h3>配置向导 · 1 / 域名</h3><p>域名注册并在原 Pages 项目绑定后，填入选定的公开主机名。此工具生成配置示例，不修改 DNS、账号或密钥。</p>
- <form id="domain61" class="form"><label>正式主机名<input name="host" placeholder="www.example.com" required></label><label>接收询盘的邮箱<input name="to" type="email" required value="${e(db.settings.email)}"></label><button class="btn">生成配置</button></form>
+ <form id="domain61" class="form"><label>正式主机名<input name="host" placeholder="www.example.com" required></label><label>系统通知邮箱<input name="to" type="email" required value="${e(db.settings.email)}"></label><button class="btn">生成配置</button></form>
  <div id="domainResult"></div></div>
- <div class="box"><h3>2 / Cloudflare Production</h3><p>在 Custom domains 添加域名。等待 HTTPS 正常后再统一旧地址和 www 跳转。保留 DB、FILES 和原密钥。把新主机名加入 Turnstile。使用管理专用域名时核对 ADMIN_HOSTS 与 Access。</p><h3>3 / 邮件</h3><p>先开通可收件的企业邮箱，按照服务商生成的记录配置 MX、SPF、DKIM、DMARC。在 Resend 验证发件域名。生产环境使用 Secret 保存 RESEND_API_KEY，发件与收件地址使用 MAIL_FROM、MAIL_TO。新站优先使用上线工作台的独立定时任务，旧维护 Worker 不要重复开启 RETRY_MAIL。不要将密钥写入网站表单或 GitHub。</p>
+ <div class="box"><h3>2 / Cloudflare Production</h3><p>在 Custom domains 添加域名。等待 HTTPS 正常后再统一旧地址和 www 跳转。保留 DB、FILES 和原密钥。把新主机名加入 Turnstile。使用管理专用域名时核对 ADMIN_HOSTS 与 Access。</p><h3>3 / 邮件</h3><p>先开通可收件的企业邮箱，按照服务商生成的记录配置 MX、SPF、DKIM、DMARC。在 Resend 验证发件域名。生产环境使用 Secret 保存 RESEND_API_KEY，发件人使用 MAIL_FROM，系统通知使用 MAIL_TO。询盘默认只发给 info@dinbyedisplay.com，请在上线工作台验证。新站优先使用上线工作台的独立定时任务，旧维护 Worker 不要重复开启 RETRY_MAIL。不要将密钥写入网站表单或 GitHub。</p>
  <h3>4 / 验收</h3><p>重新部署后到安全设置发测试邮件。用自己的外部邮箱进行一次询盘，确认销售实际收到邮件。到 Search Console 核对正式站点地图和主推产品页。</p>${jump61("security", "安全设置")} ${jump61("launch", "上线检查")}</div>`;
   wire61(el);
   $("#domain61").onsubmit = guard((ev) => {
@@ -517,6 +517,6 @@ function domain61(el) {
     $("#domainResult").innerHTML =
       `<pre class="guide61">SITE_ORIGIN = https://${e(name)}
 MAIL_TO = ${e(to)}
-MAIL_FROM = notifications@${e(root)}</pre><small>发件人仅为示例，需换成已验证的地址。</small><p>站点地图　https://${e(name)}/sitemap.xml</p>`;
+MAIL_FROM = quotes@notify.${e(root)}</pre><small>发件人仅为示例，需换成已验证的地址。</small><p>站点地图　https://${e(name)}/sitemap.xml</p>`;
   });
 }

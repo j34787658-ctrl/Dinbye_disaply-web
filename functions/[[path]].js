@@ -1,4 +1,11 @@
 import {
+  quoteKind,
+  filename,
+  extension,
+  recipients,
+  sendRFQ,
+} from "../src/rfq.js";
+import {
   access,
   alert6,
   enabled,
@@ -117,7 +124,8 @@ const str = (x, n = 150) => {
   if (typeof x !== "string" || x.length > n) fail(400, "请检查字段长度");
   return x.trim();
 };
-const emailOK = (x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
+const emailOK = (x) =>
+  /^[^\s@,;<>\x00-\x1f]+@[^\s@,;<>\x00-\x1f]+\.[^\s@,;<>\x00-\x1f]+$/.test(x);
 const picture = (x) => {
   if (!/^\/(img\/[\w.-]+\.(webp|jpg|png)|media\/[a-f0-9-]{36})$/.test(x))
     fail(400, "图片路径无效，请上传图片");
@@ -138,10 +146,12 @@ function clean(kind, x, allowed = groups) {
       !v.seo ||
       !v.hero ||
       (v.email && !emailOK(v.email)) ||
+      (v.extraEmails && !recipients(v.extraEmails).length) ||
       (v.whatsapp && !/^\d{7,15}$/.test(v.whatsapp)) ||
       (v.phone && !/^[\d+ ()-]{5,32}$/.test(v.phone))
     )
       fail(400, "请检查标题、封面和联系方式");
+
     picture(v.hero);
     if (v.logo) picture(v.logo);
     return v;
@@ -239,6 +249,11 @@ function merge(rows) {
   };
   for (const row of rows) {
     const v = JSON.parse(row.body);
+    if (row.kind === "settings" && v && !Object.hasOwn(v, "extraEmails")) {
+      v.email = settings.email;
+      v.phone = settings.phone;
+      v.extraEmails = settings.extraEmails;
+    }
     if (["settings", "options"].includes(row.kind))
       Object.assign(data[row.kind], v);
     else {
@@ -248,6 +263,7 @@ function merge(rows) {
       if (v) list.push(v);
     }
   }
+
   for (const k of ["products", "posts"])
     data[k].sort((a, b) => a.rank - b.rank);
   return data;
@@ -331,7 +347,7 @@ async function notify(env, db, record, initial = false) {
       "CRM",
       env.CRM_WEBHOOK,
       env.CRM_TOKEN ? { Authorization: "Bearer " + env.CRM_TOKEN } : {},
-      record,
+      { ...record, files: undefined, blockedCount: undefined },
     );
   const q = (sql, ...args) => db.prepare(sql).bind(...args);
   if (initial && configured(env)) {
@@ -350,35 +366,36 @@ async function notify(env, db, record, initial = false) {
     ).first();
     if (busy && ["pending", "sending"].includes(busy.state)) return;
   }
-  if (env.RESEND_API_KEY && env.MAIL_FROM && env.MAIL_TO)
-    await send(
-      "邮件",
-      "https://api.resend.com/emails",
-      { Authorization: "Bearer " + env.RESEND_API_KEY },
-      {
-        from: env.MAIL_FROM,
-        to: [env.MAIL_TO],
-        subject: "Dinbye RFQ " + record.id,
-        reply_to: record.email,
-        text: Object.entries(record)
-          .map(
-            ([k, v]) =>
-              k +
-              " · " +
-              (k === "items"
-                ? v
-                    .map((o) => o.product + " " + o.size + " × " + o.qty)
-                    .join(", ")
-                : v),
-          )
-          .join("\n"),
-      },
-    );
+  if (configured(env)) {
+    const item = await q(
+      "SELECT created,body,attachment FROM leads WHERE id=?",
+      record.id,
+    ).first();
+    if (!item) return;
+    try {
+      const { status, detail } = await sendRFQ(
+        env,
+        q,
+        record.id,
+        item,
+        record,
+        fetch,
+        "dinbye-manual/" + uid(),
+      );
+      state.push(
+        status >= 200 && status < 300
+          ? "邮件 已接受" + (detail || "")
+          : "邮件 失败 " + status,
+      );
+    } catch {
+      state.push("邮件 失败");
+    }
+  }
   await db
     .prepare("UPDATE leads SET notify=? WHERE id=?")
     .bind(state.join(" / ") || "未配置通知", record.id)
     .run();
-  if (!initial && state.includes("邮件 已接受"))
+  if (!initial && state.some((x) => x.startsWith("邮件 已接受")))
     await q("UPDATE mail61 SET state='accepted' WHERE id=?", record.id).run();
 }
 export async function onRequest(ctx) {
@@ -520,6 +537,14 @@ async function handle(ctx) {
       if (!body) fail(404);
     }
     const priv = fileId.startsWith("private-");
+    let downloadName = "";
+    if (priv) {
+      const row = await query(
+        "SELECT json_extract(j.value,'$.name') name FROM leads AS l, json_each(l.body,'$.files') AS j WHERE json_extract(j.value,'$.id')=? LIMIT 1",
+        fileId,
+      ).first();
+      if (row?.name) downloadName = filename(row.name);
+    }
     return new Response(body, {
       headers: {
         ...base,
@@ -530,8 +555,15 @@ async function handle(ctx) {
                 'attachment; filename="Dinbye-' +
                 fileId.slice(8) +
                 "." +
-                x.mime.split("/")[1] +
-                '"',
+                extension(x.mime) +
+                '"' +
+                (downloadName
+                  ? "; filename*=UTF-8''" +
+                    encodeURIComponent(downloadName).replace(
+                      /['()*]/g,
+                      (c) => "%" + c.charCodeAt(0).toString(16),
+                    )
+                  : ""),
             }
           : mediaId.test(fileId)
             ? {
@@ -658,10 +690,13 @@ async function handle(ctx) {
       "请先绑定 D1 数据库 DB 并重新部署",
       "Inquiry storage is not connected.",
     );
-  const max = env.FILES ? 5000000 : 800000;
+  const max = env.FILES ? 5000000 : 800000,
+    rfqMax = env.FILES ? 5000000 : 2000000;
   if (
     +(r.headers.get("content-length") || 0) >
-    (p === "/api/restore" ? 8000000 : max + 100000)
+    (p === "/api/restore"
+      ? 8000000
+      : (p === "/api/quote" ? rfqMax : max) + 100000)
   )
     fail(413, "文件过大", "File too large.");
   async function limit(scope, n, ms) {
@@ -712,16 +747,25 @@ async function handle(ctx) {
     if (!file?.size || file.size > max)
       fail(413, "文件为空或过大", "Empty file or file too large.");
     const buf = await file.arrayBuffer(),
-      mime = fileKind(buf);
+      mime = priv
+        ? quoteKind(file.name, buf, fixed ? file.type : "")
+        : fileKind(buf);
     if (
       !mime ||
       (!priv && !pdf && !fixed && mime === "application/pdf") ||
-      (pdf && mime !== "application/pdf") ||
-      (priv && mime === "image/webp")
+      (pdf && mime !== "application/pdf")
     )
-      fail(400, "文件格式无效", "Use a valid PDF, JPG or PNG.");
+      fail(
+        400,
+        "文件格式无效或内容与扩展名不匹配",
+        "Unsupported file or file extension does not match content.",
+      );
     const result = env.SCANNER ? await scan(env, mime, buf) : "basic";
-    if (priv) disposition = result;
+    if (priv) {
+      const flags = ["", "clean", "basic", "pending", "blocked"];
+      if (flags.indexOf(result) > flags.indexOf(disposition))
+        disposition = result;
+    }
     if (result !== "clean" && result !== "basic") {
       waitUntil(alert6(query, env, "附件扫描异常", result));
       if (!priv || fixed)
@@ -734,22 +778,27 @@ async function handle(ctx) {
     const id = fixed || (priv ? "private-" : "") + uid(),
       remote = !!env.FILES;
     if (remote) await env.FILES.put(id, buf);
-    await db.batch([
-      query(
-        "INSERT INTO assets VALUES(?,?,?,?)",
-        id,
-        mime,
-        remote ? null : encodeAsset(buf),
-        Number(remote),
-      ),
-      query(
-        "INSERT OR REPLACE INTO file6 VALUES(?,?,?,?)",
-        id,
-        file.size,
-        result,
-        new Date().toISOString(),
-      ),
-    ]);
+    try {
+      await db.batch([
+        query(
+          "INSERT INTO assets VALUES(?,?,?,?)",
+          id,
+          mime,
+          remote ? null : encodeAsset(buf),
+          Number(remote),
+        ),
+        query(
+          "INSERT OR REPLACE INTO file6 VALUES(?,?,?,?)",
+          id,
+          file.size,
+          result,
+          new Date().toISOString(),
+        ),
+      ]);
+    } catch (err) {
+      if (remote) await env.FILES.delete(id);
+      throw err;
+    }
     return id;
   }
   if (post && ["/api/choice", "/api/confirm", "/api/rights"].includes(p))
@@ -890,7 +939,21 @@ async function handle(ctx) {
           : "C";
     const id = uid(),
       created = new Date().toISOString(),
-      file = form.get("file");
+      files = form
+        .getAll("file")
+        .filter((f) => !(typeof f !== "string" && !f.name && !f.size));
+    if (
+      files.length > 5 ||
+      files.some((f) => !f.size || f.size > max) ||
+      files.reduce((t, f) => t + f.size, 0) > rfqMax
+    )
+      fail(
+        413,
+        "最多 5 个文件，请检查单件和总大小",
+        "Check file count (up to five), individual size and total size.",
+      );
+    if (files.some((f) => !filename(f.name)))
+      fail(400, "不支持该附件格式", "Unsupported attachment format.");
     const nonce = String(form.get("requestId") || "");
     if (nonce && !/^[0-9a-f-]{36}$/i.test(nonce)) fail();
     const ticket = nonce
@@ -903,8 +966,20 @@ async function handle(ctx) {
             values.quantity,
             values.size,
             values.intent,
-            file?.name,
-            file?.size,
+            await Promise.all(
+              files.map(async (f) => [
+                filename(f.name),
+                f.size,
+                Array.from(
+                  new Uint8Array(
+                    await crypto.subtle.digest(
+                      "SHA-256",
+                      await f.arrayBuffer(),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
           ]),
         )
       : "";
@@ -932,8 +1007,16 @@ async function handle(ctx) {
     }
     const sale = await salesEnv(query, env);
     let attachment;
+    const saved = [];
     try {
-      attachment = file?.size ? await asset(file, true) : "";
+      for (const f of files) {
+        const fid = await asset(f, true);
+        if (fid) saved.push({ id: fid, name: filename(f.name), size: f.size });
+      }
+      if (saved.length) values.files = saved;
+      if (files.length > saved.length)
+        values.blockedCount = files.length - saved.length;
+      attachment = saved[0]?.id || "";
       await db.batch([
         query(
           "INSERT INTO leads VALUES(?,?,?,?,?,?,?)",
@@ -968,6 +1051,13 @@ async function handle(ctx) {
           : []),
       ]);
     } catch (err) {
+      for (const { id: key } of saved) {
+        if (env.FILES) await env.FILES.delete(key);
+        await db.batch([
+          query("DELETE FROM file6 WHERE id=?", key),
+          query("DELETE FROM assets WHERE id=?", key),
+        ]);
+      }
       if (ticket)
         await query(
           "DELETE FROM submitted61 WHERE ticket=? AND id=? AND outcome='working'",
@@ -1293,8 +1383,9 @@ async function handle(ctx) {
     role === "sales" &&
     p.startsWith("/api/files/") &&
     !(await query(
-      "SELECT 1 FROM leads l JOIN follow f ON l.id=f.id WHERE f.owner=? AND l.attachment=?",
+      "SELECT 1 FROM leads l JOIN follow f ON l.id=f.id WHERE f.owner=? AND (l.attachment=? OR EXISTS (SELECT 1 FROM json_each(l.body,'$.files') f64 WHERE json_extract(f64.value,'$.id')=?))",
       actor,
+      fileId,
       fileId,
     ).first())
   )
@@ -1396,6 +1487,8 @@ async function handle(ctx) {
         r2: !!env.FILES,
         otp: !!members.find((m) => m.name === actor)?.otp,
         stepUp: true,
+        uploadEnabled: await enabled(env, query),
+        sendFiles: env.RFQ_FILES !== "links",
         scan: !!env.SCANNER,
         alerts: env.LOGIN_ALERT === "1",
         ack: env.ACK_MAIL === "1",

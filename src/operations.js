@@ -1,3 +1,4 @@
+import { fileList, privateId } from "./rfq.js";
 // V3 keeps the V1/V2 content and business tables intact.
 export const schema3 = [
   "CREATE TABLE IF NOT EXISTS consent(receipt TEXT PRIMARY KEY,at TEXT,version TEXT,choices TEXT)",
@@ -356,23 +357,26 @@ export async function public3({
 }
 export async function removeLead(q, db, env, id) {
   const row = await q(
-    "SELECT l.attachment,a.remote FROM leads l LEFT JOIN assets a ON a.id=l.attachment WHERE l.id=?",
+    "SELECT attachment,body FROM leads WHERE id=?",
     id,
   ).first();
   if (!row) return;
-  const file = row.attachment;
-  if (file && row.remote) {
-    if (!env.FILES) throw Error("FILES missing");
-    await env.FILES.delete(file);
+  const commands = [];
+  for (const { id: file } of fileList(JSON.parse(row.body), row.attachment)) {
+    if (!privateId.test(file)) continue;
+    const a = await q("SELECT remote FROM assets WHERE id=?", file).first();
+    if (a?.remote) {
+      if (!env.FILES) throw Error("FILES missing");
+      await env.FILES.delete(file);
+    }
+    commands.push(
+      q("DELETE FROM assets WHERE id=?", file),
+      q("DELETE FROM file6 WHERE id=?", file),
+      q("INSERT OR IGNORE INTO erased VALUES(?,?)", file, stamp()),
+    );
   }
   await db.batch([
-    ...(file
-      ? [
-          q("DELETE FROM assets WHERE id=?", file),
-          q("DELETE FROM file6 WHERE id=?", file),
-          q("INSERT OR IGNORE INTO erased VALUES(?,?)", file, stamp()),
-        ]
-      : []),
+    ...commands,
     q("DELETE FROM leads WHERE id=?", id),
     q("DELETE FROM follow WHERE id=?", id),
     q("INSERT OR IGNORE INTO erased VALUES(?,?)", id, stamp()),

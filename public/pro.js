@@ -675,6 +675,10 @@ async function backupPanel(el) {
     for (const [i, x] of files.entries()) {
       if (parts) x.file = await read(x);
       if (
+        !(
+          x.id.startsWith("private-") &&
+          x.file.startsWith("data:" + x.mime + ";base64,")
+        ) &&
         !/^data:(application\/pdf|image\/(png|jpeg|webp));base64,/.test(x.file)
       )
         throw Error("文件数据错误");

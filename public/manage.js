@@ -207,7 +207,7 @@ function settings() {
  ${upload("logo", "品牌 Logo · 留空使用 Dinbye 标志", s.logo)}${upload("hero", "首页首图 · 建议比例 2.65:1，主体靠右", s.hero)}
  ${field("title", "英文主标题 · 建议两行", s.title, "area", 'required maxlength="45"')}${field("cnTitle", "中文主标题", s.cnTitle, "text", 'required maxlength="18"')}${field("seo", "英文首页 SEO 标题", s.seo, "text", "required")}
  ${field("subtitle", "英文副标题", s.subtitle, "area", 'maxlength="120"')}${field("cnSubtitle", "中文副标题", s.cnSubtitle, "area", 'maxlength="60"')}
- <h3 class="span">联系方式与品牌介绍</h3>${field("email", "公开联系邮箱（通知收件箱另行配置）", s.email, "email")}${field("phone", "联系电话", s.phone)}${field("whatsapp", "WhatsApp · 国际区号和号码，只填数字", s.whatsapp)}${field("about", "关于我们 · 英文", s.about, "area")}${field("cnAbout", "关于我们 · 中文", s.cnAbout, "area")}
+ <h3 class="span">联系方式与品牌介绍</h3>${field("email", "公开联系邮箱（通知收件箱另行配置）", s.email, "email")}${field("extraEmails", "其他公开邮箱（最多 5 个，英文逗号分隔）", s.extraEmails || "")}${field("phone", "联系电话", s.phone)}${field("whatsapp", "WhatsApp · 国际区号和号码，只填数字", s.whatsapp)}${field("about", "关于我们 · 英文", s.about, "area")}${field("cnAbout", "关于我们 · 中文", s.cnAbout, "area")}
  <button class="btn span">保存并发布</button></form>`;
 }
 function attachUploads() {
@@ -345,7 +345,7 @@ function edit(x, preset, copy = false) {
 function lead(x) {
   const form = modal(
     "询盘详情",
-    `<div class="span detail"><small>${e(x.created)}<br>${e(x.id)}</small><h3>${e(x.name)} · ${e(x.company)} ${e(x.country)}</h3><a href="mailto:${encodeURIComponent(x.email)}">${e(x.email)}</a><p>${e(x.product)} · 尺寸 ${e(x.size || "—")} · 数量 ${e(x.quantity || "—")}</p><p>${e(x.message)}</p>${x.attachment ? `<a download href="/api/files/${e(x.attachment)}">下载客户附件 ↓</a>` : ""}<small>通知 · ${e(x.notify)}</small></div>
+    `<div class="span detail"><small>${e(x.created)}<br>${e(x.id)}</small><h3>${e(x.name)} · ${e(x.company)} ${e(x.country)}</h3><a href="mailto:${encodeURIComponent(x.email)}">${e(x.email)}</a><p>${e(x.product)} · 尺寸 ${e(x.size || "—")} · 数量 ${e(x.quantity || "—")}</p><p>${e(x.message)}</p>${(x.files || (x.attachment ? [{ id: x.attachment }] : [])).map((f) => `<p><a download="${e(f.name || "")}" href="/api/files/${e(f.id)}">↓ ${e(f.name || "下载客户附件")} ${f.size ? Math.ceil(f.size / 1000) + " KB" : ""}</a></p>`).join("")}${x.blockedCount ? "<p>已拦截 " + e(x.blockedCount) + " 个文件</p>" : ""}<small>通知 · ${e(x.notify)}</small></div>
  ${extendLead(x)}<label>跟进状态<select name="stage">${Object.entries(stage)
    .map(
      ([k, v]) =>
@@ -473,7 +473,7 @@ function show() {
   } catch {}
   clearInterval(roomTimer);
   if (!accessible(tab)) tab = "home";
-  panel.innerHTML = `<aside>${logo}<small>百壹独立站 6.3.0 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
+  panel.innerHTML = `<aside>${logo}<small>百壹独立站 6.4.0 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
     pages,
   )
     .map(([k, v], i) =>

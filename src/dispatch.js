@@ -1,3 +1,4 @@
+import { recipients } from "./rfq.js";
 import { drain, configured, launchData } from "./delivery.js";
 import { sendMail, report } from "./operations.js";
 export const schema62 = [
@@ -14,10 +15,18 @@ const write = (q, key, obj) =>
     key,
     JSON.stringify(obj),
   ).run();
+const defaultInbox = "info@dinbyedisplay.com";
+function currentRoute(route) {
+  return route?.verified64 || route?.to === defaultInbox ? route : null;
+}
 export async function salesEnv(q, env) {
-  if (!env.RESEND_API_KEY) return env;
-  const route = await read62(q, "route");
-  return route ? { ...env, MAIL_FROM: route.from, MAIL_TO: route.to } : env;
+  const last = await read62(q, "route"),
+    active = currentRoute(last);
+  return {
+    ...env,
+    MAIL_FROM: last?.from || env.MAIL_FROM,
+    MAIL_TO: active?.to || defaultInbox,
+  };
 }
 const endpoint = (env) => {
   try {
@@ -178,7 +187,7 @@ export async function desk62(
   send = sendMail,
   request = fetch,
 ) {
-  const route = await read62(q, "route"),
+  const route = currentRoute(await read62(q, "route")),
     t = await read62(q, "worker"),
     mail = await salesEnv(q, env);
   if (!post) {
@@ -190,7 +199,7 @@ export async function desk62(
       verified: route?.at,
       hasKey: !!env.RESEND_API_KEY,
       pending:
-        pending && pending.expires > Date.now()
+        pending && pending.v64 && pending.expires > Date.now()
           ? { to: pending.to, from: pending.from }
           : null,
       queue: status.queue,
@@ -215,26 +224,35 @@ export async function desk62(
   if (x.task === "probe") {
     await limit("mail62", 4, 600000);
     const from = String(x.from || "").trim(),
-      to = String(x.to || "").trim();
+      addresses = recipients(x.to),
+      to = addresses.join(",");
     if (!env.RESEND_API_KEY) fail(409, "请先设置 RESEND_API_KEY 并重新部署");
     if (
-      ![from, to].every(
+      !addresses.length ||
+      ![from, ...addresses].every(
         (s) =>
           s.length <= 150 && /^[a-z0-9_.+%-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(s),
       )
     )
       fail(400, "请填写发件和收件邮箱，不加显示名");
-    const code = String(
-      crypto.getRandomValues(new Uint32Array(1))[0] % 1000000,
-    ).padStart(6, "0");
-    const ok = await send(
-      { ...env, MAIL_FROM: from },
-      to,
-      "Dinbye | Test RFQ · 收件验证",
-      "Dinbye test inquiry / 测试询盘\nProduct · E Series V100\nSize · 86 inches\nQuantity · 2\n\n收件验证码 / Verification code: " +
-        code +
-        "\n请在 10 分钟内在管理后台填写。请勿转发。此邮件没有真实客户资料。",
-    );
+    const codes = [];
+    let ok = true;
+    for (const address of addresses) {
+      if (codes.length) await new Promise((done) => setTimeout(done, 610));
+      const code = String(
+        crypto.getRandomValues(new Uint32Array(1))[0] % 1000000,
+      ).padStart(6, "0");
+      codes.push(code);
+      ok = await send(
+        { ...env, MAIL_FROM: from },
+        address,
+        "Dinbye | Test RFQ · 收件验证",
+        "Dinbye test inquiry / 测试询盘\nProduct · E Series V100\nSize · 86 inches\nQuantity · 2\n\n收件验证码 / Verification code: " +
+          code +
+          "\n请在 10 分钟内在管理后台填写。请勿转发。此邮件没有真实客户资料。",
+      );
+      if (!ok) break;
+    }
     await write(q, "probe", { at: new Date().toISOString(), to, ok });
     if (!ok)
       fail(
@@ -243,8 +261,9 @@ export async function desk62(
       );
     const salt = crypto.randomUUID();
     await write(q, "candidate", {
+      v64: true,
       salt,
-      hash: await digest(salt + code),
+      hash: await digest(salt + codes.join(",")),
       from,
       to,
       expires: Date.now() + 600000,
@@ -258,7 +277,7 @@ export async function desk62(
     ).first();
     const c = JSON.parse(row?.body || "null");
     if (
-      !c ||
+      !c?.v64 ||
       c.actor !== actor ||
       c.expires <= Date.now() ||
       !(await secretMatch(
@@ -273,6 +292,7 @@ export async function desk62(
     ).first();
     if (!claim) fail(409, "验证已被更新，请重新测试");
     await write(q, "route", {
+      verified64: true,
       from: c.from,
       to: c.to,
       at: new Date().toISOString(),
@@ -280,7 +300,7 @@ export async function desk62(
     notice = "收件已验证，销售通知邮箱已生效";
   } else if (x.task === "reset") {
     await q("DELETE FROM controls62 WHERE k IN ('candidate','route')").run();
-    notice = "已恢复使用 Pages 环境变量";
+    notice = "已恢复默认询盘收件箱 info@dinbyedisplay.com";
   } else if (x.task === "run") {
     await limit("run62", 6, 600000);
     if (!configured(mail)) fail(409, "请先配置通知邮箱");

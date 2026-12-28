@@ -109,7 +109,14 @@ createServer(async (req, res) => {
       bytes = [];
     for await (const chunk of req) {
       n += chunk.length;
-      if (n > (url.pathname === "/api/restore" ? 8000000 : 1000000)) {
+      if (
+        n >
+        (url.pathname === "/api/restore"
+          ? 8000000
+          : url.pathname === "/api/quote"
+            ? 2100000
+            : 1000000)
+      ) {
         res.writeHead(413);
         res.end();
         return;

@@ -37,7 +37,7 @@ function deskLink62(k) {
 async function workbench62(el) {
   const current = pane62;
   let dirty = false;
-  el.innerHTML = `<div class="desk62"><div class="d62bar"><div><small>DINBYE　 /　6.3.0</small><h3>上线工作台</h3></div><a href="/about" target="_blank">查看 About ↗</a></div><div class="d62tabs">${Object.keys(parts62).map(deskLink62).join("")}</div><div id="area62" aria-live="polite">正在读取资料…</div></div>`;
+  el.innerHTML = `<div class="desk62"><div class="d62bar"><div><small>DINBYE　 /　6.4.0</small><h3>上线工作台</h3></div><a href="/about" target="_blank">查看 About ↗</a></div><div class="d62tabs">${Object.keys(parts62).map(deskLink62).join("")}</div><div id="area62" aria-live="polite">正在读取资料…</div></div>`;
   const area = el.querySelector("#area62");
   const alertLeave = () =>
     !dirty || confirm("当前表单有未保存的内容。确定离开？");
@@ -79,6 +79,7 @@ async function workbench62(el) {
    ["office", "办公地址"],
    ["hours", "营业时间与时区"],
    ["email", "公开业务邮箱", "email"],
+   ["extraEmails", "其他公开邮箱（英文逗号分隔）"],
    ["support", "售后邮箱", "email"],
    ["phone", "电话（含国家区号）"],
    ["whatsapp", "WhatsApp（只填数字）"],
@@ -93,11 +94,11 @@ async function workbench62(el) {
        t,
        key === "privacyEmail"
          ? v.privacyEmail
-         : ["email", "phone", "whatsapp"].includes(key)
+         : ["email", "extraEmails", "phone", "whatsapp"].includes(key)
            ? s[key]
            : c[key],
        type || "text",
-       'maxlength="150"',
+       key === "extraEmails" ? 'maxlength="350"' : 'maxlength="150"',
      ),
    )
    .join("")}
@@ -336,13 +337,29 @@ async function workbench62(el) {
     if (!area.isConnected) return;
     if (current === "mail") {
       set(`<div class="box">${brief("销售通知邮箱", "测试信包含一笔虚拟 E 系列需求，不写入客户名单。验证收件后，新询盘与待重试的销售邮件都将投递到选定地址。")}
- ${note("当前收件　" + e(m.to || "未配置") + "　·　" + (m.verified ? "收件确认 " + stamp62(m.verified) : "使用环境变量，尚未验证"))}
+ ${note("当前收件　" + e(m.to || "未配置") + "　·　" + (m.verified ? "收件确认 " + stamp62(m.verified) : "使用默认收件箱，尚未验证"))}
  <p>Resend 密钥　${m.hasKey ? "已配置" : "未配置，请在 Pages 的 Production 设置 RESEND_API_KEY Secret 再重新部署"}</p>
- <form class="form" id="test62">${field("from", "发件邮箱 · 已验证域名", m.pending?.from || m.from, "email", "required")}${field("to", "销售收件邮箱", m.pending?.to || m.to, "email", "required")}
+ <p>客户附件　${db.features.uploadEnabled ? (db.features.scan ? "已开启扫描" : "仅检查格式，未配置病毒扫描") + " · " + (db.features.r2 ? "R2 合计 5 MB" : "D1 每件 800 KB，合计 2 MB") + (db.features.sendFiles ? " · 允许随信发送" : " · 仅后台下载") : "已关闭。请检查安全设置、SCANNER 绑定或 ATTACHMENT_MODE 变量。"} </p>
+ <form class="form" id="test62">${field("from", "发件邮箱 · 已验证域名", m.pending?.from || m.from || "quotes@notify.dinbyedisplay.com", "email", "required")}${field("to", "销售收件邮箱（最多 5 个，英文逗号分隔，首个主送，其余密送）", m.pending?.to || m.to || "info@dinbyedisplay.com", "text", "required")}
  <button class="btn" ${m.hasKey ? "" : "disabled"}>发送测试询盘</button></form>
- ${m.pending ? `<form class="form d62note" id="confirm62">${field("code", "发送至 " + m.pending.to + " 的 6 位验证码（10 分钟）", "", "text", 'pattern="[0-9]{6}" required inputmode="numeric" autocomplete="one-time-code"')}<button class="btn">确认收件并启用</button></form>` : ""}
- <p>最近测试　${m.last ? stamp62(m.last.at) + " · " + (m.last.ok ? "服务商已接受" : "提交失败") : "暂无"}</p><small>只填写邮箱地址。系统安全通知、客户回执和旧维护任务仍使用原环境变量。真实询盘需另用前台表单验证入库、收件及回复地址。</small>
- <div class="actions"><a href="/quote" target="_blank">打开前台询盘 ↗</a>${jump61("leads", "核对客户询盘")}${m.verified || m.pending ? '<button id="reset62">恢复环境变量</button>' : ""}</div></div>`);
+ ${
+   m.pending
+     ? `<form class="form d62note" id="confirm62">${m.pending.to
+         .split(",")
+         .map((addr) =>
+           field(
+             "code",
+             "发送至 " + e(addr) + " 的 6 位验证码（10 分钟）",
+             "",
+             "text",
+             'pattern="[0-9]{6}" required inputmode="numeric" autocomplete="one-time-code"',
+           ),
+         )
+         .join("")}<button class="btn">确认收件并启用</button></form>`
+     : ""
+ }
+ <p>最近测试　${m.last ? stamp62(m.last.at) + " · " + (m.last.ok ? "服务商已接受" : "提交失败") : "暂无"}</p><small>每个收件箱均须验证。邮件含客户需求与允许随信发送的附件，回复时请核对客户地址。系统安全通知、客户回执和旧维护任务仍使用原环境变量。真实询盘需另用前台表单验证入库、收件及回复地址。</small>
+ <div class="actions"><a href="/quote" target="_blank">打开前台询盘 ↗</a>${jump61("leads", "核对客户询盘")}${m.verified || m.pending ? '<button id="reset62">恢复默认收件箱</button>' : ""}</div></div>`);
       wire61(area);
       $("#test62").onsubmit = guard((ev) =>
         action({
@@ -352,13 +369,17 @@ async function workbench62(el) {
       );
       if ($("#confirm62"))
         $("#confirm62").onsubmit = guard((ev) =>
-          action({ task: "confirm", code: ev.target.elements.code.value }),
+          action({
+            task: "confirm",
+            code: new FormData(ev.target).getAll("code").join(","),
+          }),
         );
       if ($("#reset62"))
         $("#reset62").onclick = guard(
           () =>
-            confirm("撤销后台邮箱设置并恢复 Pages 中的原地址？") &&
-            action({ task: "reset" }),
+            confirm(
+              "撤销后台邮箱设置并将询盘恢复至 info@dinbyedisplay.com？",
+            ) && action({ task: "reset" }),
         );
     } else {
       const t = m.worker,

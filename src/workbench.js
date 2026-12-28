@@ -120,6 +120,7 @@ export async function workspace({
     settings = clean("settings", {
       ...d.settings,
       email: x.email,
+      extraEmails: x.extraEmails ?? d.settings.extraEmails,
       phone: x.phone,
       whatsapp: x.whatsapp,
     });

@@ -102,7 +102,82 @@ $$("[data-src]").forEach(
   (x) => (x.onclick = () => ($("#mainpic").src = x.dataset.src)),
 );
 if ($(".print")) $(".print").onclick = () => window.print();
+const quoteFiles = [];
+if ($("#rfqPick")) {
+  const input = $("#rfqPick"),
+    list = $("#rfqList"),
+    error = $("#rfqError"),
+    zone = input.parentElement;
+  const lang = document.documentElement.lang.slice(0, 2);
+  const [remove, invalid] = {
+    zh: ["移除", "未添加，请检查格式、数量及文件大小"],
+    fr: ["Retirer", "Ajout impossible. Vérifiez format, nombre et taille"],
+    de: ["Entfernen", "Nicht hinzugefügt. Format, Anzahl und Größe prüfen"],
+    es: ["Quitar", "No se añadió. Compruebe formato, cantidad y tamaño"],
+  }[lang] || ["Remove", "Not added. Check the file type, count and size"];
+  function draw() {
+    list.replaceChildren();
+    quoteFiles.forEach((f, i) => {
+      const row = document.createElement("div"),
+        btn = document.createElement("button"),
+        name = document.createElement("span");
+      name.textContent = f.name + " · " + Math.ceil(f.size / 1000) + " KB";
+      btn.type = "button";
+      btn.textContent = "×";
+      btn.setAttribute("aria-label", remove + " " + f.name);
+      btn.onclick = () => {
+        quoteFiles.splice(i, 1);
+        error.textContent = "";
+        draw();
+        input.focus();
+      };
+      row.append(name, btn);
+      list.append(row);
+    });
+  }
+  function add(files) {
+    const next = [...quoteFiles, ...files];
+    error.textContent = "";
+    if (
+      next.length > 5 ||
+      next.reduce((n, x) => n + x.size, 0) > Number(input.dataset.total) ||
+      next.some(
+        (x) =>
+          !x.size ||
+          x.size > Number(input.dataset.max) ||
+          !input.accept
+            .split(",")
+            .includes(x.name.slice(x.name.lastIndexOf(".")).toLowerCase()),
+      )
+    ) {
+      error.textContent =
+        invalid +
+        " · " +
+        Array.from(files)
+          .map((x) => x.name)
+          .join(", ");
+      return;
+    }
+    quoteFiles.push(...files);
+    draw();
+  }
+  input.onchange = () => {
+    add(input.files);
+    input.value = "";
+  };
+  zone.ondragover = (e) => {
+    e.preventDefault();
+    zone.classList.add("dragging");
+  };
+  zone.ondragleave = () => zone.classList.remove("dragging");
+  zone.ondrop = (e) => {
+    e.preventDefault();
+    zone.classList.remove("dragging");
+    add(e.dataTransfer.files);
+  };
+}
 if ($("#quote")) {
+  if ($("#bubble")) $(".quote .contacts")?.append($("#bubble"));
   const q = $("#quote"),
     product = q.elements.product,
     sz = q.elements.size,
@@ -155,12 +230,18 @@ if ($("#quote"))
     }[document.documentElement.lang];
     status.textContent = messages?.[0] || (zh ? "提交中…" : "Sending…");
     try {
+      const payload = new FormData(form);
+      if ($("#rfqPick")) {
+        payload.delete("file");
+        for (const f of quoteFiles) payload.append("file", f);
+      }
       const r = await fetch("/api/quote", {
         method: "POST",
-        body: new FormData(form),
+        body: payload,
       });
       const data = await r.json();
       if (!r.ok) throw Error(zh ? data.error : data.en);
+      quoteFiles.length = 0;
       document.dispatchEvent(new Event("quoted"));
       form.replaceChildren(status);
       status.classList.add("success");
@@ -175,10 +256,10 @@ if ($("#quote"))
           " " +
           (zh
             ? data.disposition === "blocked"
-              ? "附件已拦截，文字询盘已保存。"
+              ? "有附件被拦截，文字询盘已保存。"
               : "附件等待扫描，文字询盘已保存。"
             : data.disposition === "blocked"
-              ? "File rejected. Your message was saved."
+              ? "One or more files were rejected. Your message was saved."
               : "File awaiting review. Your message was saved.");
       status.tabIndex = -1;
       status.focus();

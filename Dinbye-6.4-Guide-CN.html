@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dinbye 6.4 ｜ 网站报价与阿里邮箱设置</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f3;color:#20211f;font:16px/1.76 system-ui,"Microsoft YaHei",sans-serif}main{max-width:920px;margin:auto;padding:34px 24px 70px}header{padding:20px 0 34px;border-bottom:1px solid #ccc}header b{font-size:25px;letter-spacing:-1px}header b i{color:#f35315;font-size:29px}header span{float:right;color:#666}h1{font-size:clamp(28px,4vw,42px);line-height:1.3;letter-spacing:-1px;margin:28px 0 12px}p{margin:10px 0}section{margin-top:20px;background:white;border-radius:16px;padding:22px 28px}h2{font-size:21px;line-height:1.48;margin:0 0 14px}h2 span{font:700 15px system-ui;color:#bd3d10;margin-right:15px}li{margin-bottom:10px}ol,ul{padding-left:22px}table{width:100%;border-collapse:collapse;font-size:15px}th,td{vertical-align:top;text-align:left;border-bottom:1px solid #e7e7e3;padding:9px 7px;overflow-wrap:anywhere}th{color:#555;background:#f5f5f2}code{font: .94em/1.6 Consolas,monospace;background:#f3f3f0;overflow-wrap:anywhere;padding:2px 4px;border-radius:4px}a{color:#aa380d;text-underline-offset:3px}aside{margin-top:14px;padding:12px 15px;border-left:3px solid #fa5c1b;background:#fff5ec}label{display:block;margin:10px 0}input{accent-color:#e75216}footer{font-size:14px;color:#777;margin-top:24px}body{overflow-wrap:anywhere}@media(max-width:610px){main{padding:12px}section{padding:20px 14px}td,th{padding:7px 3px;font-size:13px}header span{font-size:13px}}@media print{body{background:#fff}main{padding:0}section{break-inside:avoid;padding:10px 0}a{color:inherit}}
+</style></head><body><main>
+<header><span>V6.4.0　/　管理员指南</span><b><i>❯</i> Dinbye</b>
+<h1>让网站询盘直接发到阿里邮箱</h1>
+<p>客户在 <a href="https://www.dinbyedisplay.com/quote">Get a Quote</a> 提交后，网站先保存询盘，再通过 Resend 发信到阿里企业邮箱。Outlook 登录状态不影响网站发信。此文件在本地打开，不会连接你的后台或替你修改配置。</p></header>
+<section><h2><span>01</span>核对联系方式</h2>
+<table><tr><th>用途</th><th>本版预设</th></tr><tr><td>公开业务邮箱、唯一默认收件人</td><td>info@dinbyedisplay.com</td></tr><tr><td>公开联系人邮箱</td><td>jeff.jiang@dinbyedisplay.com　不自动抄送</td></tr><tr><td>公开电话</td><td>+8619280678695　手机可点击拨号</td></tr></table>
+<p>报价页、联系页和页脚显示以上内容。未设置 WhatsApp。旧版本首次读取联系方式时，主邮箱和电话按本版预设显示，其他已保存的资料继续沿用。以后在「上线工作台 → 公司信息」或「网站设置」修改。请先确认 Jeff 的邮箱已开通。</p>
+<p>销售通知独立设置。旧版曾验证其他收件人时，V6.4 回到 info 单收，后续只有管理员重新验证才能改收件人。原有系统告警、客户回执和 CRM 规则单独保留。请核对原有第三方接收方。</p></section>
+<section><h2><span>02</span>更新已上线的网站</h2>
+<ol><li>在 GitHub 生产分支打开 <code>package.json</code>。标准 6.1.0、6.2.0、6.3.0 均可直接使用 <b>Dinbye-6.4.0-Update.zip</b>。完整源码包用于备份或新建项目，两份选一份。改过源码时请先对比合并。</li>
+<li>保留当前 GitHub 提交号并下载旧代码，在后台「备份与恢复」另存数据和附件，保管好备份密码。源码包不含线上 D1、R2 数据或任何密钥。若原维护 Worker 设置了 <code>RETRY_MAIL=1</code>，升级前暂停其邮件重试，避免沿用旧路由。备份任务可继续运行。</li>
+<li>从 6.1 或 6.2 升级时，若配置过 Access、WAF 或路径限制，请先保护新入口 <code>/dingbaiyiD5214</code> 及其子路径，再切换版本。新版旧入口会返回 404。保留原安全设置与管理员密码。</li>
+<li>解压更新包，进入包含 <code>package.json</code> 的那一层。打开原 GitHub 仓库根目录，选择 <b>Add file → Upload files</b>，把里面的文件和目录一起拖入，保留原有目录结构。不要直接上传 ZIP、外层目录或删除未涉及文件。建议先用分支和独立测试数据库预览，确认后合并到生产分支。</li>
+<li>在 <a href="https://dash.cloudflare.com/">Cloudflare</a> 进入 Compute → Workers &amp; Pages → 原 Pages 项目 <code>dinbye-disaply-web</code>。核对生产分支、Node.js 24、构建命令 <code>npm run build</code>、输出目录 <code>public</code>。使用原 D1 绑定 <code>DB</code> 和已有的 <code>FILES</code>。无需新建站点或清空数据库。</li></ol></section>
+<section><h2><span>03</span>准备网站发件服务</h2>
+<p>若已有可用的 Resend 发件人，可直接沿用。若还没有，打开 <a href="https://resend.com/domains">Resend Domains</a> 添加 <code>notify.dinbyedisplay.com</code>。到 Cloudflare → dinbyedisplay.com → DNS → Records，按 Resend 页面给出的主机名、值和优先级逐项添加发信验证记录。回 Resend 验证，等到 Verified，再在 <a href="https://resend.com/api-keys">API Keys</a> 创建仅发信权限的密钥，建议限定到该子域名。</p>
+<aside>阿里邮箱负责收信。保留主域名现有的阿里 MX、SPF 和网站 CNAME。不要用 Resend 的记录替换它们，也不要在同一主机名上重复添加 SPF。这里只需配置 Resend 出站发信。</aside>
+<p>在原 Pages 项目 <b>Settings → Variables and Secrets</b> 选择 <b>Production</b>。已配置且有效的同名设置可以保留。</p>
+<table><tr><th>名称</th><th>填写方式</th></tr>
+<tr><td><code>RESEND_API_KEY</code></td><td>类型 Secret，填 Resend 发信密钥。切勿使用邮箱密码或将密钥上传 GitHub。</td></tr>
+<tr><td><code>MAIL_FROM</code></td><td>文本，例如 <code>quotes@notify.dinbyedisplay.com</code>，必须与验证的发件域名匹配。后台已验证的发件人优先。</td></tr>
+<tr><td><code>SITE_ORIGIN</code></td><td>正式网址，若主站使用 www，填写 <code>https://www.dinbyedisplay.com</code>。</td></tr>
+<tr><td><code>MAIL_TO</code></td><td>原有安全与系统通知地址可以保留。V6.4 销售收件人默认独立指向 info，修改此变量不会更改报价收件人。</td></tr>
+</table></section>
+<section><h2><span>04</span>开启附件上传</h2>
+<p>表单支持 EML、MSG、DOC、DOCX、PPT、PPTX、XLS、XLSX、PDF、JPG、JPEG、PNG、GIF、WebP、ZIP、RAR、7Z。每笔最多 5 件。不要上传密码、身份证或未经授权的保密材料。</p>
+<ul><li>有私有 R2 桶时，在 Settings → Bindings 绑定为 <code>FILES</code>，单次合计上限 5 MB。请关闭桶的公共访问。只使用 D1 时单件最多 800 KB、合计 2 MB。更大的文件可通过公开邮箱联系业务人员。</li>
+<li><b>推荐生产方式</b>　保留或接入服务绑定 <code>SCANNER</code>，确保 <code>ATTACHMENT_MODE</code> 不为 <code>off</code>。扫描服务需另行提供，接收 POST /scan 的原始字节并返回 JSON，clean 为 true 才放行，false 丢弃，异常则隔离。隔离文件在后台「安全设置」复查，通过后可手动重发通知。</li>
+<li><b>没有扫描服务时</b>　默认仅收文字。若接受未扫描附件的风险，可添加文本变量 <code>ATTACHMENT_MODE</code>，值为 <code>basic</code>。这只检查格式和大小，不解压、不查毒。打开附件前请先查毒，禁止启用宏。若需要仅在后台下载，可设 <code>RFQ_FILES=links</code>，正常随信附送时留空。</li></ul>
+<p>保存设置后，到 Deployments 选择最新 Production 记录右侧的「… → Retry deployment」，或提交新代码触发部署。部署完成后检查后台「安全设置 → 客户文件」是否处于允许状态。若已显示「暂停新附件」按钮，说明当前允许上传。</p></section>
+<section><h2><span>05</span>验证收件和附件</h2>
+<label><input type="checkbox"> 用原账号打开后台，确认显示 6.4.0。进入「上线工作台 → 邮箱验证」，发件人填写验证过的地址，收件人只填 <b>info@dinbyedisplay.com</b>。点击「发送测试询盘」。</label>
+<label><input type="checkbox"> 登录 <a href="https://qiye.aliyun.com/">阿里邮箱网页版</a> 的 info 账号，10 分钟内把验证码填回网站，点击「确认收件并启用」。此步骤只验证收件，不会新增真实客户记录。</label>
+<label><input type="checkbox"> 打开 <a href="https://www.dinbyedisplay.com/quote">英文报价页</a>，用自己的另一个邮箱模拟客户，填写产品、数量和留言，添加小型 PDF 与图片，提交并保存编号。</label>
+<label><input type="checkbox"> 到「客户询盘」核对编号及两个附件。打开 info 收件箱，查找主题含 Dinbye RFQ 的邮件，核对留言和附件，点「回复」确认收件人为模拟客户。无需发送回复。</label>
+<label><input type="checkbox"> 在手机上核对第二公开邮箱和电话。确认 Jeff 未被列为报价通知收件人。上线前再核对隐私政策中关于附件、邮件服务商和保留期限的说明。</label>
+<aside>页面显示成功代表询盘已保存。「已接受」表示发信平台已受理。实际送达请查收件箱、垃圾邮件和 Resend 的投递日志。删除网站询盘不会删除邮箱中的副本。</aside></section>
+<section><h2><span>06</span>异常处理</h2>
+<p><b>后台有询盘，邮箱没有邮件</b>　查详情里的通知状态。未配置时补齐发件服务，在详情点击「重新发送通知」。如同时启用 CRM，手动重发也可能再次推送 CRM。服务临时失败进入重试队列，在「上线工作台 → 自动重试」手动执行或按提示启用独立定时 Worker。不要同时启用旧版重试任务。</p>
+<p><b>只有正文</b>　检查是否被隔离、是否启用仅后台下载、R2 绑定是否正常。带附件请求遇到 HTTP 400、413、415、422，系统尝试改发正文。收件方后续过滤或退信仍需人工核查。按询盘编号到后台查看允许下载的文件。</p>
+<p><b>回退</b>　如需回退，先暂停新附件并备份新增询盘和文件，再恢复原 GitHub 提交或上一个生产部署。旧版本只能识别第一件附件，回退期间不要用旧版删除或清理多附件询盘。</p></section>
+<footer>Dinbye Display　·　6.4.0　/　参考 <a href="https://developers.cloudflare.com/pages/functions/bindings/">Cloudflare 绑定</a> · <a href="https://resend.com/docs/dashboard/domains/introduction">Resend 域名</a> · <a href="https://resend.com/docs/dashboard/emails/attachments">邮件附件</a></footer>
+</main></body></html>

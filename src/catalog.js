@@ -596,8 +596,9 @@ export const settings = {
     "4K clarity, precise touch and wireless sharing for classrooms and meeting rooms.",
   cnSubtitle: "4K 超高清显示、精准触控与无线投屏，让课堂协作和会议演示更轻松。",
   hero: "/img/hero.webp",
-  email: "",
-  phone: "",
+  email: "info@dinbyedisplay.com",
+  extraEmails: "jeff.jiang@dinbyedisplay.com",
+  phone: "+8619280678695",
   whatsapp: "",
   logo: "",
   seo: "Dinbye | Interactive Displays & Digital Signage",
@@ -629,7 +630,9 @@ export const posts = [
   },
 ];
 import { localize } from "./languages.js";
+import { originalDescriptions } from "./buying.js";
 localize(products, posts);
+originalDescriptions(products);
 
 products.find((p) => p.id === "e-series").faq = [
   "Is the camera included?|The 48 MP camera and eight-microphone array are optional. Request the camera version when comparing quotes.|摄像头是标配吗？|4800 万像素摄像头与八阵列麦克风属于选配，请在询价时注明是否需要。",

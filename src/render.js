@@ -1,3 +1,4 @@
+import { allowed, recipients } from "./rfq.js";
 import { displays62 } from "./workbench.js";
 import { aboutCards, articleText, relatedPosts, productNotes } from "./show.js";
 import { groupMap } from "./categories.js";
@@ -299,6 +300,9 @@ export function render(
         "mailto:" + e(s.email),
         `<span${mark("settings:main:email", "联系邮箱", s.email, "contact")}>${e(s.email)}</span>`,
       ),
+    ...recipients(s.extraEmails)
+      .filter((address) => address !== s.email?.toLowerCase())
+      .map((address) => a("mailto:" + e(address), e(address))),
     s.phone &&
       a(
         "tel:" + e(s.phone),
@@ -820,7 +824,19 @@ export function render(
  <div class="span" id="d61selection" hidden></div><datalist id="d61sizes"></datalist>
  ${field("size", t("Size (inches)", "尺寸（英寸）"), "text", false, param("size"))}${field("quantity", t("Quantity", "数量"), "number", false)}
  <label class="span">${t("Project details", "需求说明")} *<textarea required name="message" maxlength="4000" rows="5"></textarea></label>
- ${options.hideAttachment ? "" : ` <label class="span">${t("Attachment", "附件")} · PDF, PNG, JPG (≤ ${r2 ? "5 MB" : "800 KB"})<input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg"></label>`}
+ ${
+   options.hideAttachment
+     ? s.email
+       ? `<small class="span">${L("To share files, email us directly|如需发送附件，请直接发邮件至|Für Dateien schreiben Sie an|Pour vos fichiers, écrivez à|Para adjuntos, escríbanos a")} ${a("mailto:" + e(s.email), e(s.email))}</small>`
+       : ""
+     : `<div class="span rfqFiles">
+ <label class="rfqPick" for="rfqPick"><strong><span aria-hidden="true">＋</span> ${L("Add files or drop them here|添加附件或拖放文件到这里|Dateien auswählen oder ablegen|Ajouter ou déposer des fichiers|Añadir o soltar archivos")}</strong>
+ <small>${L("Up to 5 files|最多 5 个附件|Bis zu 5 Dateien|5 fichiers maximum|Hasta 5 archivos")} · ${r2 ? "5 MB" : "800 KB / " + L("file|件|Datei|fichier|archivo") + " · 2 MB"} ${L("total|合计|insgesamt|au total|en total")}</small>
+ <small>Word · PowerPoint · Excel · PDF · EML / MSG<br>JPG · PNG · GIF · WebP · ZIP · RAR · 7Z</small>
+ <input type="file" name="file" id="rfqPick" multiple accept="${allowed}" data-max="${r2 ? 5000000 : 800000}" data-total="${r2 ? 5000000 : 2000000}"></label>
+ <div id="rfqList" aria-live="polite"></div><small id="rfqError" role="alert"></small>
+ <small>${L("Files may be emailed to our team. Please omit sensitive personal data.|附件可能通过邮件发给业务团队，请勿包含敏感个人信息。|Dateien können per E-Mail an unser Team gehen. Bitte keine sensiblen Daten.|Fichiers transmis par courriel à notre équipe. Évitez les données sensibles.|Podemos enviar los archivos por correo al equipo. Evite datos sensibles.")}</small></div>`
+ }
  ${guard}<input hidden name="website" tabindex="-1" autocomplete="off"><input type="hidden" name="consent" value="on"><small class="span">${w.purpose} ${a(pre + "/privacy", w.privacy)}</small>${options.mail ? `<label class="span check"><input type="checkbox" name="marketing">${w.newsletter}</label>` : ""}<button class="btn span" ${ready ? "" : "disabled"}>${t("Send request", "提交询盘")} ${arrow}</button><div class="span" role="status">${ready ? "" : t("Preview only. Inquiry storage is not connected.", "当前为预览，尚未连接询盘数据库。")}</div></form></div>`);
   } else {
     title = t("Page not found", "页面不存在");

@@ -1,3 +1,4 @@
+import { privateId, filename } from "./rfq.js";
 import { groupMap, cleanCategories } from "./categories.js";
 import { cleanStructure } from "./navigation.js";
 import { cleanVisual } from "./visual.js";
@@ -539,6 +540,24 @@ export async function extras({
 
         if (table === "leads")
           for (const l of x[table]) {
+            const files = JSON.parse(l.body)?.files;
+            if (
+              files !== undefined &&
+              (!Array.isArray(files) ||
+                files.length > 5 ||
+                !files.length ||
+                files[0]?.id !== l.attachment ||
+                files.some(
+                  (f) =>
+                    !privateId.test(f?.id) ||
+                    !f.name ||
+                    filename(f.name) !== f.name ||
+                    !Number.isSafeInteger(f.size) ||
+                    f.size < 1 ||
+                    f.size > 5000000,
+                ))
+            )
+              fail();
             if (
               !/^[0-9a-f-]{36}$/.test(l.id) ||
               !["new", "open", "won", "closed"].includes(l.stage) ||
