@@ -473,7 +473,7 @@ function show() {
   } catch {}
   clearInterval(roomTimer);
   if (!accessible(tab)) tab = "home";
-  panel.innerHTML = `<aside>${logo}<small>百壹独立站 6.4.1 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
+  panel.innerHTML = `<aside>${logo}<small>百壹独立站 6.4.2 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
     pages,
   )
     .map(([k, v], i) =>

@@ -5,10 +5,14 @@ compatibility_date = "2026-05-01"
 workers_dev = false
 preview_urls = false
 [triggers]
-crons = ["15 18 * * *"]
+crons = ["*/15 * * * *"]
 [vars]
+ARCHIVE_MODE = "parts"
+ARCHIVE_GENERATION = "1"
+# SITE_URL = "https://your-canonical-host.example/"
 ALLOW_CLEANUP = "0"
 REMINDERS = "0"
+RETRY_MAIL = "0" # 1 after configuring the same Resend credentials and sender/recipient on this Worker
 # MAIL_TO = "..."
 # MAIL_FROM = "..."
 [[d1_databases]]

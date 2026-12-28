@@ -55,7 +55,7 @@ function cleanSocial(value, fail) {
       const href = new URL(url).href;
       if (href.length > 900 || used.has(href)) fail(400, "社交链接重复或过长");
       used.add(href);
-      return { label, url: href };
+      return { label, url: href, ...(row.hidden ? { hidden: true } : {}) };
     }),
   };
 }
@@ -292,4 +292,4 @@ export function carousel({ deck, code, e, arrow, mark, edit }) {
  <div class="wrap control" ${slides.length < 2 ? "hidden" : ""}><button class="prev" aria-label="Previous">${arrow}</button><button class="next" aria-label="Next">${arrow}</button><span id="number">01</span><div class="line"><i style="width:${100 / slides.length}%"></i></div>${num(slides.length)}${deck.seconds ? '<button class="pauseHero" aria-label="Pause" aria-pressed="false">Ⅱ</button>' : ""}</div></section>`;
 }
 
-export const designShell = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>前台编辑 · Dinbye</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/canvas.css"><script src="/canvas.js" defer></script></head><body><div id="app"><div class="loading">正在打开 Dinbye 编辑器…</div></div><dialog id="modal"></dialog><div id="toast" role="status" hidden></div></body></html>`;
+export const designShell = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>前台编辑 · Dinbye</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/canvas.css"><script defer src="/watch.js"></script><script src="/canvas.js" defer></script></head><body><div id="app"><div class="loading">正在打开 Dinbye 编辑器…</div></div><dialog id="modal"></dialog><div id="toast" role="status" hidden></div></body></html>`;

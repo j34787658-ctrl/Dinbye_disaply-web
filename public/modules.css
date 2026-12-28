@@ -659,3 +659,43 @@ header nav summary {
     font-size: 17px;
   }
 }
+
+.groupRow {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(142px, 0.9fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 18px 0;
+  border-top: 1px solid #e8ebed;
+  overflow-wrap: anywhere;
+}
+.groupRow .actions {
+  margin: 0;
+  gap: 14px;
+}
+.groupRow small {
+  margin-top: 4px;
+}
+.groupRow + .groupRow {
+  margin-top: 0;
+}
+h3 + .groupRow {
+  margin-top: 16px;
+}
+@media (max-width: 1200px) {
+  .groupRow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .groupRow .actions {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 540px) {
+  .groupRow {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .groupRow .actions {
+    margin-top: 6px;
+  }
+}

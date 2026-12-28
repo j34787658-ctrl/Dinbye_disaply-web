@@ -1064,34 +1064,67 @@ dialog input {
   }
 }
 
-.footerContact {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-  font-style: normal;
-  margin-top: 9px;
+.foot > div:first-child {
   min-width: 0;
 }
-.footerContact a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 100%;
-  min-height: 26px;
+.footerContact {
+  display: grid;
+  gap: 18px;
+  margin: 14px 0 0;
+  font-style: normal;
+  min-width: 0;
 }
-.footerContact svg {
-  color: #e64b12;
-  flex: none;
+.contactGroup {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.contactCircle {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #c7c7c3;
+  color: #434341;
+  border-radius: 50%;
+  transition:
+    color 0.18s,
+    border-color 0.18s;
+}
+.contactGroup:is(:hover, :focus-within) .contactCircle {
+  color: #dc460f;
+  border-color: currentColor;
+}
+.contactLines {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+}
+.contactLines small {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.footerContact a {
+  display: block;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .footerContact a:is(:hover, :focus-visible) {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 @media (max-width: 760px) {
-  .footerContact {
-    gap: 0;
+  .contactLines a {
+    padding: 3px 0;
   }
-  .footerContact a {
-    min-height: 40px;
+  .contactGroup {
+    gap: 10px;
   }
 }

@@ -37,7 +37,7 @@ function deskLink62(k) {
 async function workbench62(el) {
   const current = pane62;
   let dirty = false;
-  el.innerHTML = `<div class="desk62"><div class="d62bar"><div><small>DINBYE　 /　6.4.1</small><h3>上线工作台</h3></div><a href="/about" target="_blank">查看 About ↗</a></div><div class="d62tabs">${Object.keys(parts62).map(deskLink62).join("")}</div><div id="area62" aria-live="polite">正在读取资料…</div></div>`;
+  el.innerHTML = `<div class="desk62"><div class="d62bar"><div><small>DINBYE　 /　6.4.2</small><h3>上线工作台</h3></div><a href="/about" target="_blank">查看 About ↗</a></div><div class="d62tabs">${Object.keys(parts62).map(deskLink62).join("")}</div><div id="area62" aria-live="polite">正在读取资料…</div></div>`;
   const area = el.querySelector("#area62");
   const alertLeave = () =>
     !dirty || confirm("当前表单有未保存的内容。确定离开？");

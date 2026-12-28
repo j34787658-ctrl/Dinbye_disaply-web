@@ -1,6 +1,6 @@
 {
   "name": "dinbye",
-  "version": "6.4.1",
+  "version": "6.4.2",
   "description": "",
   "scripts": {
     "build": "esbuild src/access-entry.js --bundle --minify --format=esm --outfile=src/access-lib.js && esbuild src/excel.js --bundle --minify --outfile=public/excel.js && esbuild src/pdf.js --bundle --minify --outfile=public/pdf.js && node tests/check.js",

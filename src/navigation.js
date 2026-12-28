@@ -1,5 +1,5 @@
 import { langs, translate, industries, actual } from "./languages.js";
-import { groups } from "./catalog.js";
+import { groupMap } from "./categories.js";
 import { wording } from "./pages.js";
 export const pagePath = (p) => "/page/" + p.slug;
 export const sitePages = (o, all = false) =>
@@ -24,8 +24,8 @@ export function defaultMenu(o) {
   return [
     entry("", "Products", "产品中心", "nav-label", [
       entry("/products", "All products", "全部产品"),
-      ...Object.entries(groups).map(([k, x]) =>
-        entry("/products/" + k, x[0], x[1]),
+      ...Object.entries(groupMap(o)).map(([k, x]) =>
+        entry("/products/" + k, x.length > 2 ? (c, i) => x[i] : x[0], x[1]),
       ),
     ]),
     entry(
@@ -63,6 +63,10 @@ export function defaultMenu(o) {
       entry("/quote?intent=distributor", (c) => wording(c).distributor),
     ]),
     entry("/about", "About", "关于我们", "nav-about"),
+    entry(
+      "/contact",
+      (_, i) => ["Contact", "联系我们", "Kontakt", "Contact", "Contacto"][i],
+    ),
   ];
 }
 export function cleanStructure(x, str, fail) {
@@ -86,8 +90,8 @@ export function cleanStructure(x, str, fail) {
     return { slug, on: p.on === true, words };
   });
   const read = (items, level) => {
-    if (!Array.isArray(items) || items.length > (level ? 24 : 12))
-      fail(400, level ? "每个下拉菜单最多 24 项" : "顶部最多 12 个栏目");
+    if (!Array.isArray(items) || items.length > (level ? 80 : 12))
+      fail(400, level ? "每个下拉菜单最多 80 项" : "顶部最多 12 个栏目");
     return items.map((item) => {
       const url = str(item?.url, 600);
       const children = level ? [] : read(item?.children || [], true);

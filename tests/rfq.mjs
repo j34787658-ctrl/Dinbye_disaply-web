@@ -142,6 +142,20 @@ for (const path of [
     "tel:+8619280678695",
   ])
     assert.ok(html.includes(h), path + " " + h);
+  const address = html.match(
+    /<footer>[^]*?<\/p><address class="footerContact">([^]*?)<\/address>/,
+  )?.[1];
+  assert.ok(address, path);
+  assert.equal(address.split('class="contactCircle"').length, 3);
+  assert.match(
+    address,
+    /tel:\+8619280678695[^]*mailto:info@dinbyedisplay\.com[^]*mailto:jeff\.jiang@dinbyedisplay\.com/,
+  );
+  if (["/", "/contact", "/quote"].includes(path))
+    assert.match(
+      address,
+      /<small>Call Us<\/small>[^]*<small>Our Mail<\/small>/,
+    );
   if (path.endsWith("quote")) assert.ok(html.includes('multiple accept="'));
 }
 await q(

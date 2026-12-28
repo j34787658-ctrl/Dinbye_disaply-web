@@ -338,7 +338,9 @@ export function sitemap(origin, paths, options, products, posts, e) {
     `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">` +
     [...new Set(paths)]
       .filter(
-        (path) => path !== "/news" || posts.some((p) => p.channel === "news"),
+        (path) =>
+          (path !== "/articles" || posts.some((p) => p.channel !== "news")) &&
+          (path !== "/news" || posts.some((p) => p.channel === "news")),
       )
       .map((path) => {
         const record = records.get(path),
@@ -512,7 +514,18 @@ export function graph({
       name: "Dinbye",
       url: url("/"),
       logo: origin + (s.logo || "/mark.svg"),
-      ...(options.v3?.controller ? { legalName: options.v3.controller } : {}),
+      ...(s.email ? { email: s.email } : {}),
+      ...(s.phone ? { telephone: s.phone } : {}),
+      ...(options.visual?.social?.links?.some((x) => !x.hidden)
+        ? {
+            sameAs: options.visual.social.links
+              .filter((x) => !x.hidden)
+              .map((x) => x.url),
+          }
+        : {}),
+      ...(options.showcase?.operator
+        ? { legalName: options.showcase.operator }
+        : {}),
     },
     {
       ...site,
@@ -564,7 +577,14 @@ export function graph({
   ) {
     entity = {
       "@type": path.startsWith("/news/") ? "NewsArticle" : "Article",
-      ...(record?.date ? { datePublished: record.date } : {}),
+      ...(record?.publishAt || record?.date
+        ? { datePublished: record.publishAt || record.date }
+        : {}),
+      ...(record?.author
+        ? { author: { "@type": "Person", name: record.author } }
+        : {}),
+      ...(record?.updated ? { dateModified: record.updated } : {}),
+      ...(record?.topic ? { articleSection: record.topic } : {}),
       ...(record?.source ? { citation: record.source } : {}),
       headline: title,
       image: origin + photo,

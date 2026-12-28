@@ -294,41 +294,47 @@ export function render(
  <dialog id="lookup"><form action="${cat}">${icon("search")}<input name="q" type="search" placeholder="${search}" autofocus required><button aria-label="${search}">${arrow}</button><button type="button" id="close" aria-label="Close">${icon("close")}</button></form></dialog>`;
   const identity = [co.operator, co.city].filter(Boolean).map(e).join(" · ");
   const legalLine = identity ? `<p class="d61identity">${identity}</p>` : "";
-  const contactLinks = (inFooter = false) => {
-    const symbol = (path) =>
-      inFooter
-        ? `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`
-        : "";
-    const envelope = symbol(
-      '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m3 6 9 7 9-7"/>',
-    );
-    const handset = symbol(
-      '<path d="M7 3H4.5A1.5 1.5 0 0 0 3 4.7C3.9 13.1 10.9 20.1 19.3 21a1.5 1.5 0 0 0 1.7-1.5V17a1.5 1.5 0 0 0-1.1-1.45l-3.5-1a1.5 1.5 0 0 0-1.45.36l-1.4 1.4a16.2 16.2 0 0 1-5.86-5.86l1.4-1.4a1.5 1.5 0 0 0 .36-1.45l-1-3.5A1.5 1.5 0 0 0 7 3Z"/>',
-    );
-    return [
-      s.email &&
-        a(
-          "mailto:" + e(s.email),
-          envelope +
-            `<span${mark("settings:main:email", "联系邮箱", s.email, "contact")}>${e(s.email)}</span>`,
-        ),
-      ...recipients(s.extraEmails)
-        .filter((address) => address !== s.email?.toLowerCase())
-        .map((address) => a("mailto:" + e(address), envelope + e(address))),
-      s.phone &&
-        a(
-          "tel:" + e(s.phone),
-          handset +
-            `<span${mark("settings:main:phone", "联系电话", s.phone, "contact")}>${e(s.phone)}</span>`,
-        ),
-      s.whatsapp && a("https://wa.me/" + e(s.whatsapp), "WhatsApp ↗"),
-    ]
-      .filter(Boolean)
-      .join("");
-  };
-  const contact = contactLinks();
+  const mailLinks = [
+    s.email &&
+      a(
+        "mailto:" + e(s.email),
+        `<span${mark("settings:main:email", "联系邮箱", s.email, "contact")}>${e(s.email)}</span>`,
+      ),
+    ...recipients(s.extraEmails)
+      .filter((address) => address !== s.email?.toLowerCase())
+      .map((address) => a("mailto:" + e(address), e(address))),
+  ]
+    .filter(Boolean)
+    .join("");
+  const phoneLink = s.phone
+    ? a(
+        "tel:" + e(s.phone),
+        `<span${mark("settings:main:phone", "联系电话", s.phone, "contact")}>${e(s.phone)}</span>`,
+      )
+    : "";
+  const waLink = s.whatsapp
+    ? a("https://wa.me/" + e(s.whatsapp), "WhatsApp ↗")
+    : "";
+  const contact = mailLinks + phoneLink + waLink;
+  const contactGroup = (label, iconPath, links) =>
+    links
+      ? `<div class="contactGroup">
+    <span class="contactCircle" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor">${iconPath}</svg></span>
+    <div class="contactLines"><small>${label}</small>${links}</div>
+  </div>`
+      : "";
+  const phoneGroup = contactGroup(
+    L("Call Us|致电我们|Rufen Sie uns an|Appelez-nous|Llámenos"),
+    '<path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1.2 1.2 0 0 1 1.27-.27 12.5 12.5 0 0 0 3.29.73A1.1 1.1 0 0 1 21 16.8v3.13A1.08 1.08 0 0 1 19.9 21 18 18 0 0 1 3 4.1 1.08 1.08 0 0 1 4.07 3H7.2a1.1 1.1 0 0 1 1.14 1.04c.09 1.16.34 2.23.73 3.29a1.2 1.2 0 0 1-.27 1.27Z"/>',
+    phoneLink,
+  );
+  const mailGroup = contactGroup(
+    L("Our Mail|联系邮箱|E-Mail|Notre e-mail|Correo electrónico"),
+    '<path d="M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v.54l-10 6.4-10-6.4Zm0 2.45 9.47 6.06a1 1 0 0 0 1.06 0L22 8.45V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/>',
+    mailLinks,
+  );
   const footerContact = contact
-    ? `<address class="footerContact">${contactLinks(true)}</address>`
+    ? `<address class="footerContact">${phoneGroup}${mailGroup}${waLink}</address>`
     : "";
   const accounts = {
     ...options.visual?.social,

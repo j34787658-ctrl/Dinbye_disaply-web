@@ -1,0 +1,120 @@
+.sConsole {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  gap: 16px;
+  margin: 0 0 18px;
+}
+.sConsole .box {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 16px 0;
+}
+.sMetrics div {
+  border-radius: 10px;
+  background: #f3f6f8;
+  padding: 12px;
+}
+.sMetrics b {
+  font-size: 23px;
+  display: block;
+}
+.sGood {
+  color: #007956;
+}
+.sWarn,
+.d6check [role="alert"] {
+  color: #a3340b;
+}
+.sRow {
+  border-top: 1px solid #eee;
+  padding: 12px 0;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.sRow strong {
+  min-width: 54px;
+  font-size: 13px;
+}
+.sConsole small,
+.d6check label {
+  display: block;
+  margin: 5px 0;
+}
+.d6check {
+  max-width: min(430px, 92vw);
+  margin: auto;
+  padding: 24px;
+  border: 0;
+  border-radius: 18px;
+}
+.d6check input {
+  width: 100%;
+  margin: 8px 0;
+}
+.d6check::backdrop {
+  background: #1018209c;
+}
+.record .batch6 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.batch6 input {
+  width: 17px;
+  height: 17px;
+  accent-color: #f4511e;
+}
+.batch6 button {
+  padding: 4px 8px;
+}
+.d61order,
+.d61item {
+  padding: 13px 0;
+  border-bottom: 1px solid #e2e5e6;
+}
+.d61order label {
+  margin: 0;
+}
+.d61item {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 50px 1fr auto;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.d61item small {
+  display: block;
+  margin-top: 3px;
+}
+.d61head {
+  border-top: 4px solid #ff571c;
+}
+.d61head h3 {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  margin: 8px 0;
+}
+.d61head progress {
+  width: 100%;
+  accent-color: #148262;
+}
+.guide61 {
+  background: #f4f4f1;
+  white-space: pre-wrap;
+  padding: 15px;
+  overflow-wrap: anywhere;
+}
+.d61order {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#company61 .box {
+  margin-bottom: 20px;
+}

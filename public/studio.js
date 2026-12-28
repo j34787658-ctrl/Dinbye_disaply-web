@@ -66,6 +66,10 @@ async function studio3(el, o) {
       : {
           story: "品牌故事",
           factory: "工厂参观",
+          capacity: "生产能力",
+          research: "研发能力",
+          markets: "全球市场",
+          "after-sales": "售后服务",
           quality: "质量控制",
           certificates: "资质认证",
           oem: "OEM / ODM",
@@ -150,6 +154,7 @@ async function studio3(el, o) {
     };
     f.slug.onchange = update;
     f.code.onchange = update;
+    if (policy) templatesUI61();
     if (f.market) f.market.onchange = update;
     update();
     $$("[data-page]").forEach(
@@ -384,6 +389,7 @@ async function studio3(el, o) {
         await load();
       }
     });
+    await securityDesk(el);
     return;
   }
   if (tab === "marketing") {
@@ -395,6 +401,19 @@ async function studio3(el, o) {
         k = x.source || "未授权或无来源";
       count[k] = (Number(count[k]) || 0) + 1;
     }
+    const repeats = { name: new Map(), text: new Map() };
+    const norm = (v) =>
+      String(v || "")
+        .trim()
+        .replace(/\s+/g, " ")
+        .toLowerCase();
+    for (const item of [...db.products, ...db.posts, ...db.news].filter(
+      (x) => x.active,
+    ))
+      for (const k of Object.keys(repeats)) {
+        const v = norm(item[k]);
+        if (v) repeats[k].set(v, (repeats[k].get(v) || 0) + 1);
+      }
     const searchRows = searchStats(Object.entries(count));
     el.innerHTML =
       box(
@@ -415,7 +434,7 @@ async function studio3(el, o) {
         ),
       ) +
       box(
-        "SEO 检查",
+        "SEO 检查 · 多语言与采购问答",
         table(
           "已发布内容|改进建议",
           [...db.products, ...db.posts, ...db.news]
@@ -425,7 +444,18 @@ async function studio3(el, o) {
               [
                 x.name.length > 65 ? "标题偏长" : "",
                 x.text.length < 60 ? "补充英文介绍" : "",
-                !x.de || !x.es || !x.fr ? "补充翻译" : "",
+                ...["de", "es", "fr"]
+                  .filter(
+                    (k) =>
+                      !x[k + "Name"] || !x[k] || norm(x[k]) === norm(x.text),
+                  )
+                  .map((k) => "请核实 " + k.toUpperCase() + " 翻译"),
+                repeats.name.get(norm(x.name)) > 1 ? "英文名称重复" : "",
+                repeats.text.get(norm(x.text)) > 1 ? "英文正文重复" : "",
+                x.group && !x.faq ? "补充采购常见问题" : "",
+                !x.cn || !x.zh ? "补充中文内容" : "",
+                x.group && !x.specs ? "补充选型参数" : "",
+                x.group && !x.sizes ? "核实尺寸范围" : "",
                 !x.image ? "缺少图片" : "",
               ]
                 .filter(Boolean)

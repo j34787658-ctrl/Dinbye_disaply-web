@@ -482,7 +482,7 @@ async function launch61(el, o) {
     ],
   ];
   const n = list.filter((v) => v[1]).length;
-  el.innerHTML = `<div class="box d61head"><small>DINBYE　 /　上线检查　·　6.4.1</small><h3>${n} / ${list.length} 项符合建议条件</h3><progress value="${n}" max="${list.length}"></progress><p>检查当前环境　${e(x.site)}。配置存在不等同于服务可用，按业务选择可选项。</p><button id="again61">重新检查</button></div>
+  el.innerHTML = `<div class="box d61head"><small>DINBYE　 /　上线检查　·　6.4.2</small><h3>${n} / ${list.length} 项符合建议条件</h3><progress value="${n}" max="${list.length}"></progress><p>检查当前环境　${e(x.site)}。配置存在不等同于服务可用，按业务选择可选项。</p><button id="again61">重新检查</button></div>
  <div class="box"><h3>业务通知记录 · V6.1 新询盘</h3><div class="sMetrics">${[
    ["服务商已接受", x.queue.accepted],
    ["待处理或重试", x.queue.waiting],

@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { variants, groups } from "./catalog.js";
+import { variants, groups as builtins } from "./catalog.js";
 const dark = rgb(0.09, 0.1, 0.11),
   orange = rgb(0.94, 0.27, 0.055),
   grey = rgb(0.34, 0.36, 0.39);
@@ -17,7 +17,12 @@ const safe = (x) =>
     .replace(/\s+/g, " ")
     .trim();
 window.makePDF = async (id) => {
-  const { products, email, phone } = await (await fetch("/api/catalog")).json();
+  const {
+    products,
+    email,
+    phone,
+    groups = builtins,
+  } = await (await fetch("/api/catalog")).json();
   const list = products.filter((x) => id === "all" || id === x.id);
   if (!list.length) throw Error();
   const doc = await PDFDocument.create(),
@@ -84,7 +89,16 @@ window.makePDF = async (id) => {
           row = i % 5;
         if (!row) {
           start("DISPLAY COLLECTION");
-          text(label, 38, 110, 25, bold);
+          text(
+            label,
+            38,
+            110,
+            Math.min(
+              25,
+              510 / Math.max(1, bold.widthOfTextAtSize(safe(label), 1)),
+            ),
+            bold,
+          );
         }
         const y = 136 + row * 128;
         rect(38, y, 519, 1, rgb(0.87, 0.87, 0.87));
@@ -102,7 +116,9 @@ window.makePDF = async (id) => {
         );
         const specs = item.specs
           .split("\n")
-          .map((x) => x.split("|").at(-1))
+          .map((x) =>
+            x.replace("Wireless / 无线", "Wireless").split("|").at(-1),
+          )
           .join("  /  ");
         wrap(specs || item.text, 326)
           .slice(0, 3)
@@ -136,7 +152,7 @@ window.makePDF = async (id) => {
     }
     if (p.sizes) line("Available sizes", p.sizes + " inches");
     for (const spec of p.specs.split("\n").filter(Boolean)) {
-      const cols = spec.split("|");
+      const cols = spec.replace("Wireless / 无线", "Wireless").split("|");
       line(cols[0], cols.at(-1));
     }
     if (id === "e-series") {
