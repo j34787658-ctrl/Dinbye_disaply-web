@@ -201,13 +201,83 @@ function field(key, label, value = "", type = "text", extra = "") {
 function upload(k, label, x) {
   return `<div class="upload span"><img ${x ? `src="${e(x)}"` : "hidden"} alt=""><div>${field(k, label, x, "text", "readonly")}<input type="file" data-upload="${k}" aria-label="${label}" accept="image/jpeg,image/png,image/webp"></div>${k === "logo" ? '<button type="button" id="resetLogo">恢复默认</button>' : ""}</div>`;
 }
+// Public contact fields share the existing settings contract. No mail routing data here.
+function footerEditor(form) {
+  const box = form.querySelector("#footerEmails");
+  const add = form.querySelector("#addFooterEmail");
+  const saved = form.elements.extraEmails;
+  const main = form.elements.email;
+  const items = () => [...box.querySelectorAll("input")];
+  function sync() {
+    const rows = items();
+    const seen = new Set([main.value.trim().toLowerCase()]);
+    const valid = [];
+    rows.forEach((input, i) => {
+      const value = input.value.trim().toLowerCase();
+      const duplicate = value && seen.has(value);
+      input.setCustomValidity(duplicate ? "此邮箱已在列表中" : "");
+      input.setAttribute("aria-label", "其他公开邮箱 " + (i + 1));
+      if (value && !duplicate) { seen.add(value); valid.push(value); }
+    });
+    saved.value = valid.join(",");
+    add.disabled = rows.length >= 5;
+    add.textContent = add.disabled ? "已添加 5 个其他邮箱" : "＋ 添加邮箱";
+    const tel = form.elements.phone.value.trim();
+    const mail = [main.value.trim(), ...valid].filter(Boolean);
+    const whatsapp = form.elements.whatsapp.value.trim();
+    const group = (label, values) => values.length
+      ? `<div><small style="font-weight:600;letter-spacing:.08em;color:#656561;margin-bottom:5px">${label}</small>${values.map(v => `<div style="margin-top:5px;font-size:15px;font-weight:550">${e(v)}</div>`).join("")}</div>`
+      : "";
+    form.querySelector("#footerSample").innerHTML =
+      group("CALL US", tel ? [tel] : []) + group("OUR MAIL", mail) +
+      (whatsapp ? "<div>WhatsApp ↗</div>" : "") || "未填写联系方式，页脚将隐藏此区域。";
+  }
+  function appendEmail(value) {
+    const row = document.createElement("div");
+    row.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px";
+    row.innerHTML = '<input type="email" maxlength="150" placeholder="name@example.com" autocomplete="off"><button type="button" style="color:#ad370d;padding:10px">移除</button>';
+    const input = row.querySelector("input");
+    input.value = value;
+    row.querySelector("button").onclick = () => {
+      row.remove();
+      sync();
+      add.focus();
+    };
+    box.append(row);
+    return input;
+  }
+  saved.value.split(/[,，;；\s]+/).filter(Boolean).forEach(appendEmail);
+  add.onclick = () => {
+    if (items().length >= 5) return;
+    appendEmail("").focus();
+    sync();
+  };
+  form.addEventListener("input", sync);
+  sync();
+  return sync;
+}
 function settings() {
   const s = db.settings;
   return `<form id="settings" class="box form"><h3 class="span">品牌与首页</h3><p class="span">这里维护原始主图与文案。调整轮播顺序后，原始主图可能已移动、隐藏或删除。<a href="${root63}/edit" class="more">进入前台编辑，管理当前轮播 ↗</a></p><div class="span preview"><div class="row">首页预览 · 仅保存后公开 <button type="button" id="language">查看中文版</button></div><div><iframe id="live" title="首页预览"></iframe></div></div>
  ${upload("logo", "品牌 Logo · 留空使用 Dinbye 标志", s.logo)}${upload("hero", "首页首图 · 建议比例 2.65:1，主体靠右", s.hero)}
  ${field("title", "英文主标题 · 建议两行", s.title, "area", 'required maxlength="45"')}${field("cnTitle", "中文主标题", s.cnTitle, "text", 'required maxlength="18"')}${field("seo", "英文首页 SEO 标题", s.seo, "text", "required")}
  ${field("subtitle", "英文副标题", s.subtitle, "area", 'maxlength="120"')}${field("cnSubtitle", "中文副标题", s.cnSubtitle, "area", 'maxlength="60"')}
- <h3 class="span">联系方式与品牌介绍</h3>${field("email", "公开联系邮箱（通知收件箱另行配置）", s.email, "email")}${field("extraEmails", "其他公开邮箱（最多 5 个，英文逗号分隔）", s.extraEmails || "")}${field("phone", "联系电话", s.phone)}${field("whatsapp", "WhatsApp · 国际区号和号码，只填数字", s.whatsapp)}${field("about", "关于我们 · 英文", s.about, "area")}${field("cnAbout", "关于我们 · 中文", s.cnAbout, "area")}
+ <h3 class="span" id="footerHeading">页脚联系方式</h3>
+ <p class="span">电话和邮箱同步显示在全站页脚、联系页和报价页。每个邮箱单独一行，清空后隐藏。询盘收件地址请在「上线工作台 → 邮箱验证」单独设置。</p>
+ <section class="span" aria-labelledby="footerHeading" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));align-items:start;gap:24px">
+ <div style="display:grid;gap:14px;min-width:0">
+ ${field("phone","联系电话（含国际区号）",s.phone,"tel",'maxlength="32"')}
+ ${field("email","主要公开邮箱",s.email,"email")}
+ <div><b>其他公开邮箱</b><input type="hidden" name="extraEmails" value="${e(s.extraEmails)}">
+ <div id="footerEmails" style="display:grid;gap:8px;margin-top:8px"></div>
+ <button id="addFooterEmail" type="button" style="color:#ad370d;padding:10px 0">＋ 添加邮箱</button></div>
+ ${field("whatsapp","WhatsApp · 国际区号和号码，只填数字",s.whatsapp)}
+ </div>
+ <div style="background:#f4f4f2;padding:22px;border-radius:14px;min-width:0">
+ <b>英文页脚预览</b><small>保存并发布后对外显示</small>
+ <div id="footerSample" style="display:grid;gap:18px;overflow-wrap:anywhere;margin-top:20px"></div>
+ </div></section>
+ <h3 class="span">品牌介绍</h3>${field("about", "关于我们 · 英文", s.about, "area")}${field("cnAbout", "关于我们 · 中文", s.cnAbout, "area")}
  <button class="btn span">保存并发布</button></form>`;
 }
 function attachUploads() {
@@ -514,6 +584,7 @@ function show() {
   });
   $("#refresh").onclick = guard(load);
   if ($("#settings")) {
+    const refreshFooter = footerEditor($("#settings"));
     let previewCN = false;
     const frame = $("#live");
     const observer = new ResizeObserver(() => {
@@ -550,9 +621,13 @@ function show() {
       $("#language").textContent = previewCN ? "查看英文版" : "查看中文版";
     };
     $("#settings").oninput = preview;
-    $("#settings").onsubmit = guard((ev) =>
-      save([Object.fromEntries(new FormData(ev.target))]),
-    );
+    $("#settings").onsubmit = guard((ev) => {
+      refreshFooter();
+      if (!ev.target.reportValidity()) return;
+      if (ev.target.elements.extraEmails.value.length > 350)
+        throw Error("其他公开邮箱合计不能超过 350 个字符");
+      return save([Object.fromEntries(new FormData(ev.target))]);
+    });
     $("#resetLogo").onclick = () => {
       $("#settings").elements.logo.value = "";
       $("#resetLogo").closest(".upload").querySelector("img").hidden = true;
