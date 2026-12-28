@@ -294,24 +294,42 @@ export function render(
  <dialog id="lookup"><form action="${cat}">${icon("search")}<input name="q" type="search" placeholder="${search}" autofocus required><button aria-label="${search}">${arrow}</button><button type="button" id="close" aria-label="Close">${icon("close")}</button></form></dialog>`;
   const identity = [co.operator, co.city].filter(Boolean).map(e).join(" · ");
   const legalLine = identity ? `<p class="d61identity">${identity}</p>` : "";
-  const contact = [
-    s.email &&
-      a(
-        "mailto:" + e(s.email),
-        `<span${mark("settings:main:email", "联系邮箱", s.email, "contact")}>${e(s.email)}</span>`,
-      ),
-    ...recipients(s.extraEmails)
-      .filter((address) => address !== s.email?.toLowerCase())
-      .map((address) => a("mailto:" + e(address), e(address))),
-    s.phone &&
-      a(
-        "tel:" + e(s.phone),
-        `<span${mark("settings:main:phone", "联系电话", s.phone, "contact")}>${e(s.phone)}</span>`,
-      ),
-    s.whatsapp && a("https://wa.me/" + e(s.whatsapp), "WhatsApp ↗"),
-  ]
-    .filter(Boolean)
-    .join("");
+  const contactLinks = (inFooter = false) => {
+    const symbol = (path) =>
+      inFooter
+        ? `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`
+        : "";
+    const envelope = symbol(
+      '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m3 6 9 7 9-7"/>',
+    );
+    const handset = symbol(
+      '<path d="M7 3H4.5A1.5 1.5 0 0 0 3 4.7C3.9 13.1 10.9 20.1 19.3 21a1.5 1.5 0 0 0 1.7-1.5V17a1.5 1.5 0 0 0-1.1-1.45l-3.5-1a1.5 1.5 0 0 0-1.45.36l-1.4 1.4a16.2 16.2 0 0 1-5.86-5.86l1.4-1.4a1.5 1.5 0 0 0 .36-1.45l-1-3.5A1.5 1.5 0 0 0 7 3Z"/>',
+    );
+    return [
+      s.email &&
+        a(
+          "mailto:" + e(s.email),
+          envelope +
+            `<span${mark("settings:main:email", "联系邮箱", s.email, "contact")}>${e(s.email)}</span>`,
+        ),
+      ...recipients(s.extraEmails)
+        .filter((address) => address !== s.email?.toLowerCase())
+        .map((address) => a("mailto:" + e(address), envelope + e(address))),
+      s.phone &&
+        a(
+          "tel:" + e(s.phone),
+          handset +
+            `<span${mark("settings:main:phone", "联系电话", s.phone, "contact")}>${e(s.phone)}</span>`,
+        ),
+      s.whatsapp && a("https://wa.me/" + e(s.whatsapp), "WhatsApp ↗"),
+    ]
+      .filter(Boolean)
+      .join("");
+  };
+  const contact = contactLinks();
+  const footerContact = contact
+    ? `<address class="footerContact">${contactLinks(true)}</address>`
+    : "";
   const accounts = {
     ...options.visual?.social,
     links: (options.visual?.social?.links || []).filter((x) => !x.hidden),
@@ -342,7 +360,7 @@ export function render(
         .join("")}</div>`
     : "";
   const footer = (links3) =>
-    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${txt("footer", t("Commercial display solutions", "商用显示解决方案"), "页脚简介")}</p>${legalLine}${accounts?.position !== "bottom" ? profiles : ""}</div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + journals + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(contactHref, contactName) + a(q, request + " ↗") + contact}${co.hours ? `<small>${e(co.hours)}</small>` : ""}</div></div>${links3}${accounts?.position === "bottom" ? profiles : ""}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
+    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${txt("footer", t("Commercial display solutions", "商用显示解决方案"), "页脚简介")}</p>${footerContact}${legalLine}${accounts?.position !== "bottom" ? profiles : ""}</div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + journals + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(contactHref, contactName) + a(q, request + " ↗")}${co.hours ? `<small>${e(co.hours)}</small>` : ""}</div></div>${links3}${accounts?.position === "bottom" ? profiles : ""}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
   const kicker = (x) => `<div class="kicker">${e(x)}</div>`;
   const intro = (h, k = "Dinbye", m = "") =>
     `<div class="intro">${kicker(k)}<h1${m}>${e(h)}</h1></div>`;

@@ -247,7 +247,7 @@ export async function monitorApi({
     );
     return json({
       site: new URL(r.url).hostname,
-      version: "6.4.0",
+      version: "6.4.1",
       from: start,
       until: iso63(),
       limitPerTable: 2000,

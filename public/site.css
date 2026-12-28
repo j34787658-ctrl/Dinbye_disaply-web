@@ -1063,3 +1063,35 @@ dialog input {
     box-shadow: none;
   }
 }
+
+.footerContact {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  font-style: normal;
+  margin-top: 9px;
+  min-width: 0;
+}
+.footerContact a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-height: 26px;
+}
+.footerContact svg {
+  color: #e64b12;
+  flex: none;
+}
+.footerContact a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 760px) {
+  .footerContact {
+    gap: 0;
+  }
+  .footerContact a {
+    min-height: 40px;
+  }
+}
