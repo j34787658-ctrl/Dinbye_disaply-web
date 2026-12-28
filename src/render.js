@@ -294,7 +294,7 @@ export function render(
  <dialog id="lookup"><form action="${cat}">${icon("search")}<input name="q" type="search" placeholder="${search}" autofocus required><button aria-label="${search}">${arrow}</button><button type="button" id="close" aria-label="Close">${icon("close")}</button></form></dialog>`;
   const identity = [co.operator, co.city].filter(Boolean).map(e).join(" · ");
   const legalLine = identity ? `<p class="d61identity">${identity}</p>` : "";
-  const mailLinks = [
+  const emailRows = [
     s.email &&
       a(
         "mailto:" + e(s.email),
@@ -303,9 +303,8 @@ export function render(
     ...recipients(s.extraEmails)
       .filter((address) => address !== s.email?.toLowerCase())
       .map((address) => a("mailto:" + e(address), e(address))),
-  ]
-    .filter(Boolean)
-    .join("");
+  ].filter(Boolean);
+  const mailLinks = emailRows.join("");
   const phoneLink = s.phone
     ? a(
         "tel:" + e(s.phone),
@@ -316,22 +315,23 @@ export function render(
     ? a("https://wa.me/" + e(s.whatsapp), "WhatsApp ↗")
     : "";
   const contact = mailLinks + phoneLink + waLink;
+  // Keep each public address on its own line even without the external stylesheet.
   const contactGroup = (label, iconPath, links) =>
-    links
+    links.length
       ? `<div class="contactGroup">
     <span class="contactCircle" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor">${iconPath}</svg></span>
-    <div class="contactLines"><small>${label}</small>${links}</div>
+    <div class="contactLines"><small>${label}</small>${links.map(link => `<div class="contactLine">${link}</div>`).join("")}</div>
   </div>`
       : "";
   const phoneGroup = contactGroup(
     L("Call Us|致电我们|Rufen Sie uns an|Appelez-nous|Llámenos"),
     '<path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1.2 1.2 0 0 1 1.27-.27 12.5 12.5 0 0 0 3.29.73A1.1 1.1 0 0 1 21 16.8v3.13A1.08 1.08 0 0 1 19.9 21 18 18 0 0 1 3 4.1 1.08 1.08 0 0 1 4.07 3H7.2a1.1 1.1 0 0 1 1.14 1.04c.09 1.16.34 2.23.73 3.29a1.2 1.2 0 0 1-.27 1.27Z"/>',
-    phoneLink,
+    phoneLink ? [phoneLink] : [],
   );
   const mailGroup = contactGroup(
     L("Our Mail|联系邮箱|E-Mail|Notre e-mail|Correo electrónico"),
     '<path d="M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v.54l-10 6.4-10-6.4Zm0 2.45 9.47 6.06a1 1 0 0 0 1.06 0L22 8.45V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/>',
-    mailLinks,
+    emailRows,
   );
   const footerContact = contact
     ? `<address class="footerContact">${phoneGroup}${mailGroup}${waLink}</address>`
@@ -921,7 +921,18 @@ export function render(
         )
         .join("")
     : "";
-  const style = `<link rel="stylesheet" href="/v2.css"><style>:root{--orange:${options.accent};--cols:${options.columns};--round:${options.radius}px}</style>`;
+  const style = `<link rel="stylesheet" href="/v2.css"><style>:root{--orange:${options.accent};--cols:${options.columns};--round:${options.radius}px}
+  .foot > div:first-child{min-width:0}
+  .foot .footerContact{display:grid;grid-template-columns:minmax(0,1fr);gap:19px;margin:14px 0 0;font-style:normal}
+  .footerContact .contactGroup{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:start}
+  .footerContact .contactCircle{display:grid;place-items:center;border-radius:50%;width:38px;height:38px;border:1px solid #dfded9;background:white;color:var(--orange)}
+  .footerContact .contactLines{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:5px;min-width:0}
+  .footerContact small{font:600 11px/16px Inter,Arial,sans-serif;letter-spacing:.1em;color:#656561;text-transform:uppercase}
+  .footerContact .contactLine{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .footerContact .contactLine a{display:block;font-size:15px;font-weight:550;line-height:1.55;padding:0;overflow-wrap:anywhere}
+  .footerContact a:is(:hover,:focus-visible){color:#af370c;text-decoration:underline;text-underline-offset:4px}
+  @media(max-width:760px){.footerContact .contactGroup{grid-template-columns:32px minmax(0,1fr);gap:9px}.footerContact .contactCircle{width:32px;height:32px}.footerContact .contactLine a{font-size:14px;padding:2px 0}}
+  </style>`;
 
   if (indexable)
     ld = graph({
@@ -943,7 +954,7 @@ export function render(
     });
   const result = {
     status,
-    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}<meta property="og:type" content="${path.startsWith("/news/") || path.startsWith("/guides/") || path.startsWith("/resources/") ? "article" : "website"}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><script src="/site.js?v=630" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${nav}<main>${body}</main>${footer(extra3.footer)}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
+    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}<meta property="og:type" content="${path.startsWith("/news/") || path.startsWith("/guides/") || path.startsWith("/resources/") ? "article" : "website"}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css?v=642-footer2">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><script src="/site.js?v=642" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${nav}<main>${body}</main>${footer(extra3.footer)}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
   };
   if (Object.keys(options.seoPages).length)
     result.html = result.html.replace(
