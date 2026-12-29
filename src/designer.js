@@ -1,4 +1,5 @@
 import { pagePath, sitePages, titles } from "./navigation.js";
+import { publishedPaths } from "./pages.js";
 import { postPath } from "./layout.js";
 import { groupMap } from "./categories.js";
 import { model, cleanVisual } from "./visual.js";
@@ -6,20 +7,15 @@ import { render, links } from "./render.js";
 import { actual, splitPath } from "./languages.js";
 import { snapshot } from "./services.js";
 
-const editablePages = (d) => [
+const editablePages = (d) => [...new Set([
   ...sitePages(d.options, true).map(pagePath),
   ...links(
     d.products.filter((p) => p.active),
     d.posts.filter((p) => p.active),
     groupMap(d.options),
-  ).filter(
-    (x) =>
-      x === "/" ||
-      /^\/(products|solutions|product|resources|articles|news|about|quote|downloads)(\/|$)/.test(
-        x,
-      ),
   ),
-];
+  ...publishedPaths(d.options.v3),
+])];
 const ownerKey = (actor, role) => JSON.stringify([actor, role]);
 const mismatch = "站点内容已更新，请刷新编辑器后再编辑，避免覆盖他人的更改。";
 async function ensureDraft(db) {
@@ -92,6 +88,7 @@ export async function designAPI({
         if (url) media.push({ url, alt: key });
     }
     const labels = Object.fromEntries([
+      ...pages.filter(x=>x.startsWith("/guides/")).map(x=>[x,"选购指南 · "+x.slice(8)]),
       ...sitePages(d.options, true).map((p) => [
         pagePath(p),
         "独立页 · " + titles(p, "zh") + (p.on ? "" : " · 草稿"),
