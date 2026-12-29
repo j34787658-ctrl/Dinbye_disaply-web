@@ -40,6 +40,10 @@ const criteria = {
   ],
 };
 const comparisons = [
+  ["v100-65-vs-75", ["e-series"], 65, 75],
+  ["v100-86-vs-98", ["e-series"], 86, 98],
+  ["kiosk-a-vs-b", ["a-kiosk", "b-kiosk"]],
+  ["lcd-wall-vs-led", ["lcd-wall", "module"]],
   ["v100-75-vs-86", ["e-series"], 75, 86],
   ["v100-98-vs-110", ["e-series"], 98, 110],
   ["window-vs-outdoor", ["portrait-window", "dual-window", "outdoor-wall"]],
@@ -85,8 +89,12 @@ export function searchContent({
   const heading = L(
     "Display buying guides|商显采购指南|Kaufberatung für Displays|Guides d’achat d’écrans|Guías de compra de pantallas",
   );
-  const guideName = ([, , x, y]) =>
-    x
+  const guideName = ([slug, , x, y]) =>
+    slug === "kiosk-a-vs-b"
+      ? L("A vs B Series self-service kiosks: which screen size fits?|A 系列与 B 系列自助终端怎么选？|Kiosk der A- oder B-Serie: Welche Größe passt?|Bornes A et B : quelle taille choisir ?|Quioscos A y B: ¿qué tamaño elegir?")
+      : slug === "lcd-wall-vs-led"
+      ? L("LCD video wall or modular LED? Seams and pixel pitch|LCD 拼接屏和模组化 LED 怎么选？拼缝与点间距|LCD-Videowand oder LED-Module? Fugen und Pixelabstand|Mur LCD ou LED modulaire ? Joints et pas de pixel|¿Videowall LCD o LED modular? Juntas y paso de píxel")
+      : x
       ? `V100 ${x}″ vs ${y}″ · ` +
         L(
           "Dimensions, weight & VESA|外形尺寸、净重与孔距|Maße, Gewicht und VESA|Dimensions, poids et VESA|Dimensiones, peso y VESA",
@@ -199,6 +207,43 @@ export function searchContent({
           v[7] + " kg",
         ]),
       );
+
+    } else if (slug === "kiosk-a-vs-b" || slug === "lcd-wall-vs-led") {
+      const kiosk = slug === "kiosk-a-vs-b";
+      const [first, second] = ids.map(entry);
+      const field = (p, key) => p.specs.split("\n").find(line => line.startsWith(key + "|"))?.split("|")[2] || "—";
+      const sizes = p => p.sizes.split(",").map(v=>v.trim()).filter(Boolean).map(v=>v+"″").join(", ") || "—";
+      summary = kiosk ? L(
+        "For a check-in kiosk, start with the A Series for a compact screen or the B Series for a larger interface. Test whether the user can reach the highest control and collect a receipt without moving away from the screen.|签到机需要小屏时先看 A 系列，需要更大操作界面时先看 B 系列。请实际测试用户能否触及最上方按钮，以及能否站在屏幕前取走小票。|Für kompakte Check-in-Terminals eignet sich die A-Serie, für größere Bedienflächen die B-Serie. Prüfen Sie die Reichweite der obersten Taste und der Belegausgabe.|Pour une borne compacte, examinez la série A. Pour une interface plus grande, examinez la série B. Testez l’accès au bouton le plus haut et au reçu depuis la même position.|Para una pantalla compacta de registro, consulte la serie A. Para una interfaz más grande, consulte la B. Compruebe el alcance del botón superior y de la salida del recibo."
+      ) : L(
+        "Choose an LCD video wall when the content fits a grid of panels. Consider modular LED if a seam would cross text or faces. Compare both at the nearest viewing position using the smallest text in the actual content.|素材适合按屏幕分格时，可选 LCD 拼接墙。拼缝会穿过文字或人脸时，可考虑模组化 LED。用实际内容中最小的文字，在最近观看点比较两种方案。|LCD eignet sich für Inhalte im Panelraster. Prüfen Sie modulare LEDs, wenn Fugen durch Text oder Gesichter laufen. Vergleichen Sie die kleinste Schrift am nächsten Betrachtungspunkt.|Préférez le LCD pour un contenu organisé en grille. Envisagez les modules LED si les raccords traversent des mots ou des visages. Testez les plus petits caractères à la distance minimale.|Elija LCD si el contenido encaja en una cuadrícula. Considere LED modular si las juntas cruzan texto o rostros. Compare el texto más pequeño desde el punto más cercano."
+      );
+      if (kiosk && first.sizes && second.sizes) {
+        const a=sizes(first), b=sizes(second);
+        const counts=L("A Series sizes|A 系列尺寸|Größen der A-Serie|Tailles de la série A|Tamaños de la serie A")+" — "+a+". "+
+          L("B Series sizes|B 系列尺寸|Größen der B-Serie|Tailles de la série B|Tamaños de la serie B")+" — "+b+". ";
+        summary=counts+summary;
+      }
+      const headings = kiosk
+        ? [t("Size","尺寸"),t("Brightness","亮度"),L("Platform|平台|Plattform|Plateforme|Plataforma")]
+        : [L("Panel size or module dimensions|面板或模组尺寸|Panel- oder Modulgröße|Taille du panneau ou du module|Tamaño del panel o del módulo"),L("LCD seam|液晶拼缝|LCD-Fuge|Joint LCD|Junta LCD"),L("LED pixel pitch|LED 点间距|LED-Pixelabstand|Pas de pixel LED|Paso de píxel LED")];
+      const caption=kiosk ? L("Screen and platform options|屏幕与平台选项|Bildschirm und Plattform|Écrans et plateformes|Pantallas y plataformas")
+        : L("Panel and module specifications|面板与模组规格|Panel- und Moduldaten|Caractéristiques des panneaux et modules|Especificaciones de paneles y módulos");
+      content = table(caption,[t("Products","产品"), ...headings],
+        [first,second].map(p=>[
+          pre+"/product/"+p.id+(p.specs?"#specs":""),name(p),
+          ...(kiosk ? [sizes(p),field(p,"Brightness"),field(p,"Platform / I/O")]
+            : [p===first?sizes(p):field(p,"Configuration"),field(p,"Seam"),field(p,"Pixel pitch")])
+        ]));
+      content += answer(...criteria[kiosk?"kiosks":"walls"].map(L));
+      content += answer(
+        L("What should I test before ordering?|下单前应测试什么？|Was sollte ich vor der Bestellung testen?|Que tester avant de commander ?|¿Qué debo probar antes del pedido?"),
+        kiosk ? L(
+          "Run a complete check-in with the intended scanner and printer. Try a failed scan, a second language and the longest name your form accepts. Check that staff can replace the paper after installation.|使用预定的扫码器和打印机跑完一次签到。测试扫码失败、切换语言和最长姓名输入，并检查安装后能否顺利换纸。|Testen Sie mit Scanner und Drucker einen vollständigen Check-in, einen Lesefehler, Sprachwechsel und lange Namen. Prüfen Sie den Papierwechsel am Einbauort.|Simulez une arrivée avec le lecteur et l’imprimante prévus. Testez un échec de lecture, une autre langue et un nom long. Vérifiez l’accès au papier après installation.|Simule el registro con el lector y la impresora previstos. Pruebe una lectura fallida, un segundo idioma y un nombre largo. Compruebe el acceso al papel tras instalar el equipo."
+        ) : L(
+          "Display the actual dashboard at its intended scale. For LCD, move a label across a panel joint. For LED, inspect thin lines and small numbers at the proposed pixel pitch. A seam width and a pixel pitch measure different things.|按照实际比例显示看板。LCD 屏要测试标签横跨拼缝的效果，LED 屏要在拟选点间距下检查细线和小数字。拼缝宽度与像素间距不能直接比较。|Testen Sie das Dashboard in Originalgröße. Schieben Sie bei LCD Text über eine Fuge. Prüfen Sie bei LED feine Linien und Zahlen. Fugenbreite und Pixelabstand sind unterschiedliche Maße.|Affichez le tableau de bord à l’échelle prévue. Placez un mot sur un joint LCD. Sur LED, contrôlez les lignes fines et les chiffres. La largeur du joint et le pas de pixel mesurent deux choses différentes.|Pruebe el panel a escala real. En LCD, coloque una etiqueta sobre una junta. En LED, revise líneas finas y cifras pequeñas. El ancho de junta y el paso de píxel miden cosas diferentes."
+        )
+      );
     } else {
       summary = L(
         "Choose a window display for a screen behind shop glass. For a unit exposed to weather, start with outdoor signage and confirm enclosure protection separately.|玻璃内侧展示可选橱窗屏。直接暴露在户外的设备应从户外标牌选型，并单独确认外壳防护。|Hinter Glas eignet sich ein Schaufensterdisplay. Bei Wetterkontakt wählen Sie ein Außengerät und prüfen den Gehäuseschutz.|Derrière la vitre, choisissez un écran vitrine. Pour un site exposé, étudiez un modèle extérieur et vérifiez la protection du boîtier.|Tras el cristal, elija una pantalla de escaparate. A la intemperie, evalúe un modelo exterior y confirme la protección de la carcasa.",
@@ -267,7 +312,9 @@ export function publicOrigin(env, url) {
     )
       return u.origin;
   } catch {}
-  return url.origin;
+  // Consolidate only the public Dinbye aliases. Keep previews and local hosts isolated.
+  return ["dinbyedisplay.com","www.dinbyedisplay.com","dinbye-disaply-web.pages.dev"].includes(url.hostname)
+    ? "https://www.dinbyedisplay.com" : url.origin;
 }
 export function robotRules(origin, training) {
   const rules =
@@ -410,6 +457,9 @@ export function metadata({
       "Display datasheets and catalogs|商显规格书与产品目录|Display-Datenblätter und Kataloge|Fiches techniques et catalogues d’écrans|Fichas técnicas y catálogos de pantallas",
   };
   if (directory[path]) heading = L(directory[path]);
+  if (path === "/") {
+    detail = L("Compare Dinbye interactive flat panels for classrooms and meeting rooms, digital signage for retail, self-service kiosks and video walls. Check sizes and request a quote.|浏览 Dinbye 教室和会议室交互平板、零售数字标牌、自助终端和拼接屏。对比尺寸与安装参数，按项目申请报价。|Vergleichen Sie interaktive Dinbye-Displays für Schule und Konferenzraum, Digital Signage, Kioske und Videowände. Prüfen Sie die Maße und fordern Sie ein Angebot an.|Comparez les écrans interactifs Dinbye pour les salles de classe et de réunion, l’affichage dynamique, les bornes et les murs d’images. Demandez un devis.|Compare paneles interactivos Dinbye para aulas y reuniones, cartelería digital, quioscos y videowalls. Consulte las medidas y solicite presupuesto.");
+  }
   if (path.startsWith("/product/") && record) {
     const sizes = record.sizes.split(/,\s*/).filter(Boolean);
     sizes.sort((a, b) => Number(a) - Number(b));
@@ -424,13 +474,27 @@ export function metadata({
       .map((x) => x.value);
     if (record.id === "e-series")
       heading += " · " + (facts[0] === "3840 × 2160" ? "4K " : "") + group;
-    if (range && !heading.includes(range) && heading.length + range.length < 60)
+    if (range && !heading.includes(range) && !(sizes.length === 1 && heading.includes(range.slice(0,-1)+"-inch")) && heading.length + range.length < 60)
       heading += " · " + range;
-    detail = ["Dinbye " + title, range, ...facts, desc]
+    const headlineFacts = specs(record,t).filter(x=>x.value.length<=52).slice(0,2)
+      .map(x=>x.name+" "+x.value);
+    detail = ["Dinbye " + title, range, ...headlineFacts, desc]
       .filter(Boolean)
       .join(" · ");
   } else if (path.startsWith("/products/")) {
-    detail = title + " — " + (guide.criteria(path.split("/")[2])?.[1] || desc);
+    const category=path.split("/")[2];
+    const copy = {
+      panels:["Interactive Flat Panels for Classrooms & Meeting Rooms","Compare interactive flat panels and smart blackboards by size, resolution and brightness. Check V100 mounting dimensions, power and weight."],
+      signage:["Commercial Digital Signage Displays","Compare wall-mounted signage, freestanding digital posters and ultra-wide bar displays by screen size, resolution and brightness."],
+      kiosks:["Self-Service Kiosks for Check-In & Ordering","Compare Dinbye A and B Series kiosk screen sizes and platforms. Plan scanner, printer and payment terminal integration before requesting a quote."],
+      walls:["LCD Video Walls & LED Displays","Compare LCD video wall seams and LED pixel pitch. Explore LED modules, presentation displays and digital posters for your installation."],
+      touch:["Touch Screen PCs & Interactive Terminals","Compare capacitive and infrared touch PCs, touch totems and consoles by size and platform for your application."],
+      window:["High-Brightness Storefront Window Displays","Compare single- and double-sided window displays, portrait and landscape formats, and brightness options for retail windows."],
+      outdoor:["Outdoor Digital Signage Displays","Compare canopy displays, wall-mounted screens and freestanding outdoor signage by size and brightness. Confirm ventilation and weather protection."],
+      gear:["Commercial Display Accessories & Mounts","Find OPS computers, media players, stands and mounts. Check display compatibility, mounting patterns and connection requirements."],
+    };
+    if (code==="en" && Object.hasOwn(copy,category)) [heading,detail]=copy[category];
+    else detail = title + " — " + (guide.criteria(category)?.[1] || desc);
   } else if (path.startsWith("/solutions/")) {
     heading =
       title +
@@ -506,6 +570,9 @@ export function graph({
     description: summary,
     inLanguage: lang,
     isPartOf: site,
+    publisher: org,
+    primaryImageOfPage: {"@type":"ImageObject", contentUrl:origin+photo},
+    ...(path==="/about" || path==="/contact" ? {about:org} : {}),
   };
   const nodes = [
     {
@@ -523,6 +590,13 @@ export function graph({
               .map((x) => x.url),
           }
         : {}),
+      contactPoint: {
+        "@type":"ContactPoint",
+        contactType:"sales",
+        url:url("/contact"),
+        ...(s.email?{email:s.email}:{}),
+        ...(s.phone?{telephone:s.phone}:{}),
+      },
       ...(options.showcase?.operator
         ? { legalName: options.showcase.operator }
         : {}),
@@ -532,6 +606,7 @@ export function graph({
       "@type": "WebSite",
       name: "Dinbye",
       publisher: org,
+      inLanguage: langs.map(tag),
       url: url("/"),
     },
     page,
@@ -560,6 +635,7 @@ export function graph({
       "@type": "Product",
       name: title,
       category: group,
+      ...(record.sizes ? { size: record.sizes.split(/,\s*/).filter(Boolean).map(n=>n+"″") } : {}),
       brand: { "@type": "Brand", name: "Dinbye" },
       image: [...new Set([photo, ...(record.gallery || [])])].map(
         (p) => origin + p,
@@ -586,6 +662,9 @@ export function graph({
       ...(record?.updated ? { dateModified: record.updated } : {}),
       ...(record?.topic ? { articleSection: record.topic } : {}),
       ...(record?.source ? { citation: record.source } : {}),
+      ...(path.startsWith("/guides/") ? {
+        citation:(comparisons.find(g=>guidePath(g)===path)?.[1]||[]).map(id=>url(home+"product/"+id))
+      } : {}),
       headline: title,
       image: origin + photo,
       description: summary,
@@ -595,6 +674,7 @@ export function graph({
   } else if (items?.length) {
     entity = {
       "@type": "ItemList",
+      numberOfItems: items.length,
       itemListElement: items.map(([name, key], i) => ({
         "@type": "ListItem",
         name,
