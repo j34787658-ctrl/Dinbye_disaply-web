@@ -59,6 +59,16 @@ function cleanSocial(value, fail) {
     }),
   };
 }
+function cleanThemes(value, fail) {
+  const pairs = Object.entries(value ?? {});
+  if (pairs.length > 400) fail(400, "单页模板设置过多");
+  for (const [scope,key] of pairs) {
+    if ((scope !== "site" && !/^\/(?:[a-z0-9-]{1,80}(?:\/[a-z0-9-]{1,80})?)?$/.test(scope)) ||
+        !["classic","studio","catalog","journal"].includes(key))
+      fail(400, "无效的模板或页面");
+  }
+  return Object.fromEntries(pairs);
+}
 export function cleanVisual(raw, str, picture, fail) {
   if (!raw || !Array.isArray(raw.slides) || raw.slides.length > 40)
     fail(400, "每个首页可配置 0–40 张轮播图");
@@ -125,6 +135,7 @@ export function cleanVisual(raw, str, picture, fail) {
   };
   return {
     slides,
+    themes: cleanThemes(raw.themes, fail),
     social: cleanSocial(raw.social, fail),
     layouts: normalizeLayouts(raw.layouts, fail),
     seconds: [0, 3, 5, 7, 10].includes(raw.seconds) ? raw.seconds : 0,
@@ -292,4 +303,4 @@ export function carousel({ deck, code, e, arrow, mark, edit }) {
  <div class="wrap control" ${slides.length < 2 ? "hidden" : ""}><button class="prev" aria-label="Previous">${arrow}</button><button class="next" aria-label="Next">${arrow}</button><span id="number">01</span><div class="line"><i style="width:${100 / slides.length}%"></i></div>${num(slides.length)}${deck.seconds ? '<button class="pauseHero" aria-label="Pause" aria-pressed="false">Ⅱ</button>' : ""}</div></section>`;
 }
 
-export const designShell = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>前台编辑 · Dinbye</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/canvas.css"><script defer src="/watch.js"></script><script src="/canvas.js" defer></script></head><body><div id="app"><div class="loading">正在打开 Dinbye 编辑器…</div></div><dialog id="modal"></dialog><div id="toast" role="status" hidden></div></body></html>`;
+export const designShell = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>全站编辑 · Dinbye</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/canvas.css"><script defer src="/watch.js"></script><script src="/canvas.js?v=studio7a" defer></script></head><body><div id="app"><div class="loading">正在打开 Dinbye 编辑器…</div></div><dialog id="modal"></dialog><div id="toast" role="status" hidden></div></body></html>`;
