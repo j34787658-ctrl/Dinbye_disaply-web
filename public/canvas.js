@@ -1,4 +1,5 @@
 "use strict";
+const studioName=document.querySelector('meta[name="brand-name"]')?.content || "DINBYDIS";
 // Server-rendered preview. The sandbox never executes page scripts or submits forms.
 const $ = (s) => document.querySelector(s),
   all = (s) => [...document.querySelectorAll(s)],
@@ -208,7 +209,7 @@ function themePicker7(){
   </style><div class="row spread"><h2>更换模板</h2><button id="cancel7">关闭</button></div>
   <p>保留图片、文字与模块顺序。所有语言共用模板，发布前可撤销。</p>
   <label>应用范围<select id="scope7"><option value="page">当前页面 · ${esc(pageTitle(page))}</option><option value="site">全站默认模板</option><option value="inherit">本页跟随全站 · ${looks7[global][0]}</option></select></label>
-  <div id="themes7">${Object.entries(looks7).map(([key,[name,desc,bg,ink,accent]])=>`<button data-look="${key}"><i aria-hidden="true" style="background:${bg};color:${ink};--accent7:${accent}"><b>Dinbye</b><em></em></i><strong>${name}</strong><small>${desc}</small></button>`).join("")}</div>
+  <div id="themes7">${Object.entries(looks7).map(([key,[name,desc,bg,ink,accent]])=>`<button data-look="${key}"><i aria-hidden="true" style="background:${bg};color:${ink};--accent7:${accent}"><b>${esc(studioName)}</b><em></em></i><strong>${name}</strong><small>${desc}</small></button>`).join("")}</div>
   <div id="overrides7" hidden><label class="check"><input type="checkbox" id="uniform7">同时替换已单独设置的 ${Object.keys(themes).filter(k=>k!=="site").length} 个页面</label></div>
   <p id="hint7"></p><div class="row"><button class="primary" id="apply7">应用到预览</button></div>`;
   const display=()=>{
@@ -246,7 +247,7 @@ function shop() {
     .map((p) => `<option value="${esc(p)}">${esc(pageTitle(p))}</option>`)
     .join("");
   $("#app").innerHTML =
-    `<header><div class="brandArea"><a class="square" href="${root63}" title="返回后台">${icon("back")}</a><img src="/mark.svg" width="29" alt=""><strong>Dinbye</strong><span id="indicator"></span></div>
+    `<header><div class="brandArea"><a class="square" href="${root63}" title="返回后台">${icon("back")}</a><img src="${esc(document.querySelector('link[rel=icon]').getAttribute('href'))}" width="29" alt=""><strong>${esc(studioName)}</strong><span id="indicator"></span></div>
  <div class="picker"><select id="page" aria-label="编辑页面">${n}</select><select id="lang" aria-label="编辑语言">${options(langs, lang)}</select></div>
  <div class="commands">${tool("undo", "撤销 Ctrl+Z", "undo")}${tool("redo", "重做 Ctrl+Y", "redo")}<button id="resume" hidden>草稿</button><button id="preview">${icon("eye")}预览</button><button id="draft" class="border">保存草稿</button><button id="publish" class="primary">发布修改</button></div></header>
  <div class="work"><main><div class="strip"><div class="row" style="min-width:0"><button id="templates7" class="border" style="flex-shrink:0">更换模板</button><span id="path"></span></div><div class="devices">${tool("desktop", "桌面", "desktop")}${tool("tablet", "平板", "tablet")}${tool("phone", "手机", "phone")}</div><a target="_blank" rel="noopener" id="online">查看线上页面 ${icon("out")}</a></div>
@@ -372,7 +373,7 @@ function offerResume() {
           type: "application/json",
         }),
       );
-      a.download = "dinbye-draft.json";
+      a.download = studioName+"-draft.json";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       return;
@@ -823,7 +824,7 @@ function addSlide(source) {
   if (!source)
     for (const [i, code] of Object.keys(langs).entries())
       s.words[code] = {
-        tag: "Dinbye",
+        tag: studioName,
         title: [
           "Interactive Displays",
           "交互平板",
@@ -1423,7 +1424,7 @@ function socialDialog() {
     ? structuredClone(current.links)
     : presets.slice(0, 2).map((label) => ({ label, url: "" }));
   modal.innerHTML = `<div id="socialBox"><div class="row spread"><h2>页脚社交链接</h2><button id="cancelSocial">关闭</button></div><p>所有页面和语言共用。粘贴完整的 HTTPS 主页地址。网址留空的平台不展示。</p>
- <label>显示位置<select id="socialPos">${options({ brand: "Dinbye 标志与简介下方", bottom: "页脚最下方 · 版权行上方" }, current.position)}</select></label>
+ <label>显示位置<select id="socialPos">${options({ brand: "品牌标志与简介下方", bottom: "页脚最下方 · 版权行上方" }, current.position)}</select></label>
  <datalist id="platforms">${presets.map((p) => `<option value="${p}"></option>`).join("")}</datalist>
  <div id="socialRows"></div><button id="newSocial" class="border">＋ 添加平台</button>
  <p id="socialError" role="alert" hidden></p>

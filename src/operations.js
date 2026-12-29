@@ -1,3 +1,4 @@
+import {fromName,rename,identity} from "./identity.js";
 import { fileList, privateId } from "./rfq.js";
 // V3 keeps the V1/V2 content and business tables intact.
 export const schema3 = [
@@ -190,7 +191,11 @@ export async function sendMail(env, to, subject, text) {
           Authorization: "Bearer " + env.RESEND_API_KEY,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text }),
+        body: JSON.stringify({
+          from: fromName(env.MAIL_FROM, env.siteBrand || identity()),
+          to:[to], subject:rename(subject,env.siteBrand || identity()),
+          text:rename(text,env.siteBrand || identity())
+        }),
       })
     ).ok;
   } catch {

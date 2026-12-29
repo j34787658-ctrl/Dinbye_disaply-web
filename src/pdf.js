@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { variants, groups as builtins } from "./catalog.js";
 const dark = rgb(0.09, 0.1, 0.11),
-  orange = rgb(0.94, 0.27, 0.055),
+  defaultBlue = rgb(0.02, 0.33, 0.94),
   grey = rgb(0.34, 0.36, 0.39);
 const safe = (x) =>
   String(x ?? "")
@@ -19,17 +19,40 @@ const safe = (x) =>
 window.makePDF = async (id) => {
   const {
     products,
+    identity: b = {},
     email,
     phone,
     groups = builtins,
   } = await (await fetch("/api/catalog")).json();
+  const brand = safe(b.pdf || b.name) || safe(b.short) || "DINBYDIS";
+  const orange = /^#[0-9a-f]{6}$/i.test(b.accent) ? rgb(...b.accent.slice(1).match(/../g).map(x=>parseInt(x,16)/255)) : defaultBlue;
   const list = products.filter((x) => id === "all" || id === x.id);
   if (!list.length) throw Error();
   const doc = await PDFDocument.create(),
     bold = await doc.embedFont(StandardFonts.HelveticaBold),
     font = await doc.embedFont(StandardFonts.Helvetica);
-  doc.setTitle("Dinbye " + (id === "all" ? "Display Catalog" : list[0].name));
-  let page;
+  doc.setTitle(brand+" " + (id === "all" ? "Display Catalog" : list[0].name));
+  doc.setAuthor(brand);
+  doc.setCreator(brand);
+  doc.setSubject(b.pdfLine || b.tagline || brand);
+  let badge, page;
+  if(b.logo) {
+    try {
+      const img = new Image();
+      img.src=b.logo;
+      await img.decode();
+      const canvas=document.createElement("canvas");
+      const scale=Math.min(940/img.naturalWidth,160/img.naturalHeight);
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+      badge=await doc.embedPng(canvas.toDataURL("image/png"));
+    } catch { /* A deleted optional image must not break catalog downloads. */ }
+  }
+  function fit(s,x,y,limit,size,f=font,c=grey){
+    const w=f.widthOfTextAtSize(safe(s),1);
+    text(s,x,y,Math.min(size,limit/Math.max(1,w)),f,c);
+  }
   function text(t, x, y, size, f = font, color = dark) {
     page.drawText(safe(t), { x, y: 842 - y, size, font: f, color });
   }
@@ -54,10 +77,16 @@ window.makePDF = async (id) => {
   }
   function start(title) {
     page = doc.addPage([595, 842]);
-    text("Dinbye", 38, 52, 24, bold);
+    if(badge){
+      const dims=badge.scaleToFit(210,35);
+      page.drawImage(badge,{x:38,y:842-38-dims.height/2,...dims});
+    } else fit(brand,38,49,268,22,bold,dark);
     rect(38, 63, 519, 2, orange);
-    text(title, 357, 49, 10, bold, grey);
-    text((email || location.hostname) + "    " + phone, 38, 812, 9, font, grey);
+    fit(brand,357,32,197,10,bold,dark);
+    fit(title,357,49,197,9,bold);
+    fit(b.pdfLine || b.tagline || "",38,798,482,9);
+    rect(38,786,519,0.55,orange);
+    fit([email,phone,b.domain || location.hostname].filter(Boolean).join("   /   "),38,814,480,9);
     text(String(doc.getPageCount()).padStart(2, "0"), 536, 812, 10, bold);
   }
   async function photo(p, x, y, w, h) {
@@ -107,7 +136,7 @@ window.makePDF = async (id) => {
           .slice(0, 2)
           .forEach((v, j) => text(v, 215, y + 29 + j * 16, 14, bold));
         text(
-          item.sizes ? item.sizes + " in" : "Dinbye",
+          item.sizes ? item.sizes + " in" : brand,
           215,
           y + 63,
           10,
@@ -188,7 +217,7 @@ window.makePDF = async (id) => {
   a.href = URL.createObjectURL(
     new Blob([await doc.save()], { type: "application/pdf" }),
   );
-  a.download = "Dinbye-" + (id === "all" ? "Catalog" : id) + ".pdf";
+  a.download = brand.replace(/[^a-z0-9_-]+/gi,"-")+"-" + (id === "all" ? "Catalog" : id) + ".pdf";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 15000);
 };

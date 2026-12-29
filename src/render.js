@@ -1,3 +1,4 @@
+import { identity as siteIdentity, logoURL, brandStyle, rename } from "./identity.js";
 import { allowed, recipients } from "./rfq.js";
 import { displays62 } from "./workbench.js";
 import { aboutCards, articleText, relatedPosts, productNotes } from "./show.js";
@@ -243,9 +244,8 @@ export function render(
     code,
     e,
   });
-  const logo = s.logo
-    ? `<img class="logo" src="${e(s.logo)}" alt="Dinbye">`
-    : brand;
+  const b8 = siteIdentity(s);
+  const logo = `<img class="logo dbLogo" src="${e(logoURL(s,b8))}" alt="${e(b8.name)}">`;
   const a = (u, x, c = "") => `<a href="${u}" class="${c}">${x}</a>`,
     btn = (u, x) => a(u, x + arrow, "btn");
   const guide = searchContent({
@@ -290,6 +290,7 @@ export function render(
     cart = t("Quote list", "询价清单");
   const language = `<details class="languages"><summary aria-label="Language">${icon("globe")}${code.toUpperCase()}</summary><div>${langs.map((k, i) => a(e(actual(prefix(k) + path, options) + url.search), ["English", "简体中文", "Deutsch", "Français", "Español"][i])).join("")}</div></details>`;
   const configData = {
+    brandName: b8.name,
     w,
     ready,
     preview: !!opt.preview,
@@ -476,7 +477,7 @@ export function render(
         .join("")}</div>`
     : "";
   const footer = (links3) =>
-    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${txt("footer", t("Commercial display solutions", "商用显示解决方案"), "页脚简介")}</p>${footerContact}${legalLine}${accounts?.position !== "bottom" ? profiles : ""}</div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + journals + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(contactHref, contactName) + a(q, request + " ↗")}${co.hours ? `<small>${e(co.hours)}</small>` : ""}</div></div>${links3}${accounts?.position === "bottom" ? profiles : ""}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
+    `<footer><div class="wrap"><div class="foot"> <div>${a(home, logo)}<p>${(zh ? b8.taglineZh : b8.tagline) ? e(zh ? b8.taglineZh : b8.tagline) : txt("footer", t("Commercial display solutions", "商用显示解决方案"), "页脚简介")}</p>${footerContact}${legalLine}${accounts?.position !== "bottom" ? profiles : ""}</div><div>${a(cat, label) + a(sol, solutions) + a(res, resources) + journals + a(pre + "/downloads", downloads) + a(pre + "/about", about)}</div><div>${a(contactHref, contactName) + a(q, request + " ↗")}${co.hours ? `<small>${e(co.hours)}</small>` : ""}</div></div>${links3}${accounts?.position === "bottom" ? profiles : ""}<div class="row fine">© ${new Date().getUTCFullYear()} Dinbye ${a(pre + "/privacy", privacy)}</div></div></footer>`;
   const kicker = (x) => `<div class="kicker">${e(x)}</div>`;
   const intro = (h, k = "Dinbye", m = "") =>
     `<div class="intro">${kicker(k)}<h1${m}>${e(h)}</h1></div>`;
@@ -1027,7 +1028,7 @@ export function render(
         meta.answer,
       ),
     );
-  const { docTitle, summary } = metadata({
+  let { docTitle, summary } = metadata({
     code,
     path,
     record,
@@ -1039,6 +1040,10 @@ export function render(
     t,
     extra3,
   });
+  if(path==="/" && code==="en"){
+    if(b8.seo && !meta.title) docTitle=b8.seo;
+    if(b8.summary && !meta.desc && !meta.answer) summary=b8.summary;
+  }
   const chat = ready
     ? `<button id="bubble" aria-label="${t("Talk to us", "联系我们")}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11a9 9 0 0 1-12 8.5L3 21l1.6-5.1A9 9 0 1 1 21 11Z"/><path d="M8 10h8m-8 4h5"/></svg></button><div id="chat" hidden><div class="row"><h3>Dinbye</h3><button id="endchat">×</button></div><b>${t("How can we help?", "有什么可以帮您？")}</b><small>${t("Include your email if you need a reply after leaving.", "离开后需要回复请留下邮箱。")}</small><div id="transcript"></div><form id="chatSend"><textarea rows="2" required maxlength="1500"></textarea><div id="verifyChat"></div><div class="row">${a(pre + "/privacy", privacy)}<button class="btn small">${t("Send", "发送")}</button></div></form></div>`
     : "";
@@ -1046,7 +1051,7 @@ export function render(
   const paint = (fragment, region) => extraCopy(fragment,region,path,code,options.visual,options.editFields);
   if (addons?.some(x=>x.type==="main" && x.hidden) && !body.includes("<h1"))
     body = body.replace("<h2>","<h1>").replace("</h2>","</h1>");
-  const misc = `<div id="floating" hidden></div><div id="feedback" role="status" hidden></div>${paint(chat,"chat")}<script type="application/json" id="config">${JSON.stringify(configData).replaceAll("<", "\\u003c")}</script><script defer src="/preferences.js"></script><script defer src="/buyer.js"></script>${siteKey ? '<script defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>' : ""}`;
+  const misc = `<div id="floating" hidden></div><div id="feedback" role="status" hidden></div>${paint(chat,"chat")}<script type="application/json" id="config">${JSON.stringify(configData).replaceAll("<", "\\u003c")}</script><script defer src="/preferences.js"></script><script defer src="/buyer.js?v=801"></script>${siteKey ? '<script defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>' : ""}`;
   const shareType = /^\/(?:guides|resources|news)\//.test(path) ? "article" : "website";
   const shareMeta = `<meta property="og:locale" content="${({en:"en_US",zh:"zh_CN",de:"de_DE",fr:"fr_FR",es:"es_ES"})[code]}"><meta property="og:image:alt" content="${e(title)}"><meta name="twitter:image" content="${e(origin+photo)}"><meta name="twitter:image:alt" content="${e(title)}">`;
   const hreflang = indexable
@@ -1072,6 +1077,10 @@ export function render(
     .guideArticle .specScroll td:first-of-type{width:100%;margin:6px 0;color:#62625e}
     .guideArticle .specScroll td:last-of-type{font-size:15px}
   }` : ""}
+  body{--accent:var(--orange)}
+  .more svg,.tile svg,.rfqPick strong span{color:var(--orange)}
+  input:focus,textarea:focus,select:focus{outline-color:var(--orange)}
+  .rfqFiles .rfqPick:hover,.rfqFiles .dragging,.rfqFiles .rfqPick:focus-within{border-color:var(--orange);background:color-mix(in srgb,var(--orange) 6%,white)}
   .productFacts{border-left:3px solid var(--orange);padding-left:20px;margin:20px 0 30px;overflow-wrap:anywhere}
   main .spec .productFacts h3{margin:0 0 10px;font-size:clamp(18px,1.6vw,24px);line-height:1.3}
   main .spec .productFacts p{margin:5px 0;font-size:16px;line-height:1.55;color:inherit}
@@ -1107,9 +1116,18 @@ export function render(
       items,
       fallbackFact: path.startsWith("/product/") && guide.accessoryProperty(record, pageBody),
     });
+  if(ld){
+    const org=ld["@graph"].find(n=>n["@type"]==="Organization");
+    if(org){
+      if(b8.short) org.alternateName=b8.short;
+      if(b8.profile) org.description=b8.profile;
+      if(b8.tagline) org.slogan=b8.tagline;
+      if(!s.logo) org.logo=origin+"/mark.svg?v=801";
+    }
+  }
   const result = {
     status,
-    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}${shareMeta}<meta property="og:type" content="${shareType}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css?v=642-footer2">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><style>${themeCSS(skin)}</style><script src="/site.js?v=642" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${paint(nav,"head")}<main>${pageBody}</main>${paint(footer(extra3.footer),"foot")}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
+    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}${shareMeta}<meta property="og:type" content="${shareType}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="${e(b8.icon || "/mark.svg?v=801")}"><meta property="og:site_name" content="${e(b8.name)}"><link rel="stylesheet" href="/site.css?v=642-footer2">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><style>${themeCSS(skin)}</style>${brandStyle(b8)}<script src="/site.js?v=642" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${paint(nav,"head")}<main>${pageBody}</main>${paint(footer(extra3.footer),"foot")}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
   };
   if (Object.keys(options.seoPages).length)
     result.html = result.html.replace(
@@ -1121,5 +1139,10 @@ export function render(
       /<script\b[^>]*>[\s\S]*?<\/script>/gi,
       "",
     );
+  // Keep stable editor keys, URLs and the stored copy while migrating brand references at read time.
+  result.html=rename(result.html,b8);
+  for(const field of Object.values(options.editFields||{})){
+    if(typeof field.value==="string" && !["image","contact"].includes(field.kind))field.value=rename(field.value,b8);
+  }
   return result;
 }
