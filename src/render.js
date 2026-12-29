@@ -72,6 +72,116 @@ export const links = (products, posts, groups = original) => [
   ...products.map((p) => "/product/" + p.id),
   ...posts.map(postPath),
 ];
+
+// Extend the native fields with page-specific copy. Never accept raw markup.
+function extraCopy(fragment, region, path, code, visual, fields) {
+  const localized = code + ":copy:" + region + ":";
+  const words = visual?.text || {}, photos = visual?.images || {}, links = visual?.urls || {};
+  if (!fields && !Object.keys(words).some(k=>k.startsWith(localized)) &&
+      !Object.keys(links).some(k=>k.startsWith(localized)) &&
+      !Object.keys(photos).some(k=>k.startsWith("copy:"))) return fragment;
+  // The same header/footer edit is shared by every route of that language.
+  const scope = region === "page" ? path : region;
+  const touched = new Map(), stack = [];
+  const identity = raw => {
+    let n = 2166136261;
+    for (const c of scope + "|" + raw) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0;
+    const seq = (touched.get(n) || 0) + 1;
+    touched.set(n, seq);
+    return n.toString(36) + "-" + seq;
+  };
+  const title = {head:"全站页头",foot:"全站页脚",page:"本页",chat:"在线咨询"}[region];
+  const plain = x=>x.replaceAll("&lt;","<").replaceAll("&gt;",">").replaceAll("&quot;",'"').replaceAll("&#39;","'").replaceAll("&amp;","&");
+  const editable = !/^\/(?:policy\/|privacy|cookies|policies)/.test(path) || region !== "page";
+  const parts = fragment.match(/<!--[\s\S]*?-->|<[^>]*>|[^<]+|</g) || [];
+  for (let i=0;i<parts.length;i++) {
+    const part = parts[i], parent = stack.at(-1);
+    if(part.startsWith("<")) {
+      const m=part.match(/^<(\/?)([a-z0-9]+)/i);
+      if(!m)continue;
+      const tag=m[2].toLowerCase();
+      if(m[1]){
+        for(let j=stack.length-1;j>=0;j--) if(stack[j].tag===tag){stack.length=j;break;}
+        continue;
+      }
+      const cls = part.match(/ class="([^"]*)"/)?.[1] || "";
+      const href=part.match(/ href="([^"]+)"/)?.[1] || "";
+      const skip=parent?.skip || (tag==="small" && (cls==="span" || parent?.cls==="rfqPick")) ||
+        cls==="span check" ||  /^(?:style|script|svg|textarea|option|select|time|template|picture|noscript|code)$/.test(tag) ||
+        /(?:^| )(?:socialLinks|brand|vHeroArt|slide|langMenu|language|cf-turnstile|x-empty|contactLine|x-section|cookie|privacyBar)(?: |$)/.test(cls) ||
+        / (?:data-v|aria-hidden="true"|id="(?:number|savedCount|count|feedback|rfqError|rfqPick)")/.test(part) ||
+        /^(?:mailto:|tel:|https:\/\/wa\.me\/)/.test(href);
+      const section=part.match(/ data-block="([^"]+)"/)?.[1] || parent?.section || "";
+      const fixed=parent?.fixed || /^b-/.test(section);
+      if(tag==="img" && !skip && !fixed && editable && region==="page") {
+        const src=part.match(/ src="(\/(?:media|img)\/[^"]+)"/)?.[1];
+        if(src && !part.includes("srcset=")){
+          const id="copy:"+identity((section==="main"?"":section)+"|img|"+src), url=photos[id]||src;
+          if(fields)fields["images:"+id]={label:"本页图片",kind:"image",value:url};
+          parts[i]=part.replace(' src="'+src+'"',()=> ' src="'+e(url)+'"'+(fields?' data-v="images:'+id+'"':''));
+        }
+      }
+      if (!/^(?:input|img|meta|br|hr|source|wbr|link|col|area|embed|track)$/.test(tag) && !part.endsWith("/>"))
+        stack.push({tag,skip,section,href,index:i,cls,fixed});
+      continue;
+    }
+    const raw=part.trim();
+    if(!parent || parent.skip || parent.fixed || !raw || !/[\p{L}\p{N}]/u.test(raw) ||
+        raw.length>4000 || !editable || raw.includes("@") || /^(\d+[\s.,″×·/-]*)+$/.test(raw))continue;
+    const {tag,href,index,section}=parent;
+    const id=localized+identity([section==="main"?"":section,tag,href,raw].join("|"));
+    const value=words[id]??plain(raw);
+    const url=tag==="a" && /^(?:\/(?!\/)|https:\/\/|#)/.test(href) && !/ (?:download|id=|data-)/.test(parts[index]) &&
+      !/\/(?:privacy|policy|cookies)/.test(href) ? plain(href) : "";
+    if(url && links[id])parts[index]=parts[index].replace(' href="'+href+'"',()=> ' href="'+e(links[id])+'"');
+    if(fields)fields["text:"+id]={kind:url?"button":"text", label:title+(url?"链接":tag==="label"?"表单说明":"文字"),value,url:links[id]||url};
+    if(fields || Object.hasOwn(words,id)){
+      const safe=fields?'<span data-v="text:'+id+'">'+e(value)+'</span>':e(value);
+      parts[i]=part.replace(raw,()=>safe);
+    }
+  }
+  return parts.join("");
+}
+
+function themeCSS(name) {
+  const shared=`.d7entry{min-width:0;overflow-wrap:anywhere;border-top:2px solid currentColor;padding-top:16px}
+  .d7entry h3{margin:16px 0 8px;font-size:clamp(20px,2vw,30px)}
+  .d7entry .more{margin-top:18px}.d7entry img{width:100%;aspect-ratio:1.55;object-fit:cover}
+  main :where(h1,h2,h3,p){overflow-wrap:anywhere}`;
+  const styles={
+    classic:"",
+    studio:`body{--round:18px}body .hero{background:#102136}
+    body .hero .slide{background:#102136;color:#fff}
+    body .hero .slide .copy :is(h1,h2,p,.kicker){color:white;text-shadow:0 1px 6px #09182b66}
+    body .hero .slide .copy .btn{background:white;color:#102136;border-radius:30px}
+    body .hero .control,body .hero #number{color:white;text-shadow:0 1px 3px #102136}body .hero .control .line{background:#ffffff66}body .hero .control button{background:white;color:#102136}
+    .hero .slide .vHeroArt:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#102136 0%,#102136ed 29%,#10213673 47%,#10213600 72%);pointer-events:none}
+    body .card .pic,body .tile .scene{border-radius:18px}
+    body .ribbon{background:#102136;color:white;padding:4vw;border-radius:18px}
+    body .ribbon .btn{background:white;color:#102136}
+    @media(min-width:961px){body .hero .slide .scene{width:59%}
+    body .hero .copy{width:50%}body .hero .copy :is(h1,h2){font-size:clamp(45px,4.4vw,92px)}}
+    @media(max-width:760px){.hero .slide .vHeroArt:after{background:linear-gradient(180deg,#10213600 10%,#102136 92%)}body .hero .slide .copy{background:#102136;padding:20px;border-radius:14px}}`,
+    catalog:`body{--round:3px;--cols:4}body .hero .slide{min-height:420px}
+    body .grid .item{border:1px solid #dedfdf;background:white;padding:12px;border-radius:4px}
+    body .grid .item .card h3{font-size:19px;line-height:1.3}
+    body main .homeSection,body main .section{padding-block:36px}
+    body .head{border-bottom:1px solid #cfcfcf;padding-bottom:16px}
+    body .head h2{font-size:clamp(26px,3.2vw,55px);letter-spacing:-.04em}
+    @media(min-width:961px){body .hero .slide{height:32vw}body .hero .copy :is(h1,h2){font-size:clamp(44px,4vw,80px)}body .grid{gap:18px}}
+    @media(max-width:760px){body .grid .item{padding:10px}}`,
+    journal:`body{--round:0px;background:#fcf9f3;--bg:#f2ede4}body footer{background:#ede7db}
+    body main :is(h1,h2),body .copy :is(h1,h2){font-family:Georgia,"Songti SC",serif;letter-spacing:-.035em;font-weight:400}
+    body .btn{border-radius:0}body .head{align-items:baseline;border-top:1px solid #9c9588;padding-top:22px}
+    @media(min-width:961px){body .hero{width:92%;margin:26px auto 0}body .hero .copy{padding-left:3vw}
+    body .hero .copy :is(h1,h2){font-size:clamp(46px,4.5vw,93px)}
+    body main>.homeSection .grid,body main>.section>.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:48px}
+    body .article{padding-block:30px}body .homeSection .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}`
+  };
+  return shared+(Object.hasOwn(styles,name)?styles[name]:"");
+}
+
+
 export function render(
   url,
   products,
@@ -912,7 +1022,11 @@ export function render(
   const chat = ready
     ? `<button id="bubble" aria-label="${t("Talk to us", "联系我们")}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11a9 9 0 0 1-12 8.5L3 21l1.6-5.1A9 9 0 1 1 21 11Z"/><path d="M8 10h8m-8 4h5"/></svg></button><div id="chat" hidden><div class="row"><h3>Dinbye</h3><button id="endchat">×</button></div><b>${t("How can we help?", "有什么可以帮您？")}</b><small>${t("Include your email if you need a reply after leaving.", "离开后需要回复请留下邮箱。")}</small><div id="transcript"></div><form id="chatSend"><textarea rows="2" required maxlength="1500"></textarea><div id="verifyChat"></div><div class="row">${a(pre + "/privacy", privacy)}<button class="btn small">${t("Send", "发送")}</button></div></form></div>`
     : "";
-  const misc = `<div id="floating" hidden></div><div id="feedback" role="status" hidden></div>${chat}<script type="application/json" id="config">${JSON.stringify(configData).replaceAll("<", "\\u003c")}</script><script defer src="/preferences.js"></script><script defer src="/buyer.js"></script>${siteKey ? '<script defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>' : ""}`;
+  const skin = options.visual?.themes?.[path] || options.visual?.themes?.site || "classic";
+  const paint = (fragment, region) => extraCopy(fragment,region,path,code,options.visual,options.editFields);
+  if (addons?.some(x=>x.type==="main" && x.hidden) && !body.includes("<h1"))
+    body = body.replace("<h2>","<h1>").replace("</h2>","</h1>");
+  const misc = `<div id="floating" hidden></div><div id="feedback" role="status" hidden></div>${paint(chat,"chat")}<script type="application/json" id="config">${JSON.stringify(configData).replaceAll("<", "\\u003c")}</script><script defer src="/preferences.js"></script><script defer src="/buyer.js"></script>${siteKey ? '<script defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>' : ""}`;
   const hreflang = indexable
     ? alternates(translations)
         .map(
@@ -954,7 +1068,7 @@ export function render(
     });
   const result = {
     status,
-    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}<meta property="og:type" content="${path.startsWith("/news/") || path.startsWith("/guides/") || path.startsWith("/resources/") ? "article" : "website"}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css?v=642-footer2">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><script src="/site.js?v=642" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${nav}<main>${body}</main>${footer(extra3.footer)}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
+    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}<meta property="og:type" content="${path.startsWith("/news/") || path.startsWith("/guides/") || path.startsWith("/resources/") ? "article" : "website"}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css?v=642-footer2">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><style>${themeCSS(skin)}</style><script src="/site.js?v=642" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${paint(nav,"head")}<main>${paint(body,"page")}</main>${paint(footer(extra3.footer),"foot")}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
   };
   if (Object.keys(options.seoPages).length)
     result.html = result.html.replace(
