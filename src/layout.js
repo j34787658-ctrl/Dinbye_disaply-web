@@ -19,6 +19,8 @@ const types = [
   "press",
   "action",
   "faq",
+  "features",
+  "links",
 ];
 export const postPath = (p) =>
   (p.channel === "news" ? "/news/" : "/resources/") + p.id;
@@ -58,7 +60,7 @@ export function normalizeLayouts(raw, fail) {
   let total = 0;
   for (const [path, list] of Object.entries(raw || {})) {
     if (
-      !/^\/(?:products|solutions|product|resources|page|news|articles|quote|downloads|about|contact)?(?:\/[a-z0-9-]{1,80})?$/.test(
+      !/^\/(?:products|solutions|product|resources|page|news|articles|quote|downloads|about|contact|guides|markets|company|policy|compare|list|privacy|privacy-settings|cookies|site-map|saved|policies)?(?:\/[a-z0-9-]{1,80})?$/.test(
         path,
       ) ||
       path.includes("//") ||
@@ -89,7 +91,8 @@ export function normalizeLayouts(raw, fail) {
       return {
         id,
         type,
-        hidden: id !== "main" && x.hidden === true,
+        hidden: x.hidden === true && (id !== "main" ||
+          /^\/(?:about|contact|solutions|page|company|markets)(?:\/|$)/.test(path)),
         tone: pick(x.tone, ["white", "mist", "ink", "sand"], "white"),
         space: pick(x.space, ["small", "regular", "large"], "regular"),
         side: pick(x.side, ["left", "right", "center"], "left"),
@@ -107,6 +110,9 @@ export function normalizeLayouts(raw, fail) {
       };
     });
     if (path !== "/" && !ids.has("main")) fail(400, "内页需要保留正文");
+    if (result[path].some(x=>x.id==="main" && x.hidden) &&
+        !result[path].some(x=>!x.hidden && !["catalog","press","stories"].includes(x.type)))
+      fail(400, "请先添加图文等固定内容，再隐藏原正文");
     if (!result[path].some((x) => !x.hidden))
       fail(400, "请至少保留一个可见模块");
   }
@@ -174,6 +180,11 @@ export function extension(row, ctx) {
     content =
       h(base) +
       `<div class="x-grid">${Array.from({ length: type === "picture" ? 1 : count }, (_, n) => `<figure>${art(n)}<figcaption>${txt(key("caption" + n), "Dinbye", "图片说明及 ALT")}</figcaption></figure>`).join("")}</div>`;
+  } else if (type === "features" || type === "links") {
+    const cards = type === "features";
+    content = h(base) + `<div class="x-grid">${Array.from({length:count},(_,i)=>
+      `<div class="d7entry">${cards ? art(i) : ""}<h3>${title("caption"+i,base)}</h3>${body("detail"+i,intro)}${link ? button(key("go"+i),L("Learn more|了解更多|Mehr erfahren|En savoir plus|Más información"),pre+"/contact",arrow,"more") : ""}</div>`
+    ).join("")}</div>`;
   } else if (type === "faq") {
     content =
       h(
