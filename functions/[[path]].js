@@ -1,3 +1,4 @@
+import { identity, cleanIdentity, logoURL, brandStyle, rename } from "../src/identity.js";
 import {
   quoteKind,
   filename,
@@ -154,6 +155,7 @@ function clean(kind, x, allowed = groups) {
 
     picture(v.hero);
     if (v.logo) picture(v.logo);
+    if (x.identity) v.identity=cleanIdentity(x.identity,fail);
     return v;
   }
   const v = {
@@ -428,7 +430,8 @@ async function respond(ctx) {
   }
 }
 async function handle(ctx) {
-  const { request: r, env, waitUntil } = ctx;
+  const { request: r, waitUntil } = ctx;
+  let env=ctx.env;
   const u = new URL(r.url),
     p = u.pathname.replace(/\/$/, "") || "/",
     db = env.DB,
@@ -439,22 +442,39 @@ async function handle(ctx) {
   if (/^\/(?:zh\/)?admin(?:-preview)?(?:\/|$)/i.test(p) || p === "/api/login")
     return out("Not found", 404, "text/plain");
   const subject = await access(env, r, p, u, fail);
-  if (p === entry + "/edit") return privateHTML(designShell);
+  const paused = db && (await setup(db));
+  const query = (sql, ...args) => db.prepare(sql).bind(...args);
+  let cache;
+  const data = async () => cache ||= merge(db ? (await db.prepare("SELECT * FROM content").all()).results : []);
+  // Read only public settings for login, transactional mail, maintenance and robots.
+  const shell = p === entry || p === entry+"/edit";
+  const needSite = shell || paused || p==="/robots.txt" || p==="/favicon.ico" || (post && ["/api/quote","/api/choice","/api/rights","/api/dispatch","/api/ai","/api/guard"].includes(p));
+  const publicSettings = db && needSite ? JSON.parse((await query("SELECT body FROM content WHERE kind='settings' AND id='main'").first())?.body || "{}") : {};
+  const b8=identity(publicSettings);
+  if(needSite) env={...env,siteBrand:b8};
+  function decorate(html) {
+    const meta=`<meta name="brand-name" content="${esc(b8.name)}"><meta name="brand-logo" content="${esc(logoURL(publicSettings,b8))}">${brandStyle(b8)}`;
+    return html.replace(brand,()=>`<img class="dbLogo" src="${esc(logoURL(publicSettings,b8))}" alt="${esc(b8.name)}">`)
+      .replaceAll("Dinbye",b8.name).replace('href="/mark.svg"',()=>`href="${esc(b8.icon||"/mark.svg?v=801")}"`)
+      .replace("</head>",()=>meta+"</head>").replace("/canvas.js?v=studio7a","/canvas.js?v=801").replace("/manage.js?v=642-footer2","/manage.js?v=801");
+  }
+  if (p === entry + "/edit") return privateHTML(decorate(designShell));
   if (p === entry)
     return privateHTML(
       env.LOGIN_TURNSTILE === "1"
-        ? adminPage.replace(
+        ? decorate(adminPage).replace(
             "</head>",
             '<meta name="dinbye-check" content="' +
               esc(env.TURNSTILE_SITE_KEY || "") +
               '"></head>',
           )
-        : adminPage,
+        : decorate(adminPage),
     );
-  const origin = publicOrigin(env, u);
+  let origin = b8.domain ? "https://"+b8.domain : publicOrigin(env, u);
+  if (p === "/favicon.ico" && !post)
+    return Response.redirect(new URL(b8.icon || "/mark.svg?v=801",u.origin),302);
   if (p === "/robots.txt")
     return out(robotRules(origin, env.GPTBOT), 200, "text/plain");
-  const paused = db && (await setup(db));
   if (paused && p !== entry + "/login") {
     if (
       [
@@ -472,7 +492,7 @@ async function handle(ctx) {
       );
     if (!p.startsWith("/api/"))
       return new Response(
-        '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Dinbye · Maintenance</title><main style="max-width:640px;margin:18vh auto;padding:32px;font:18px/1.55 system-ui"><b style="color:#db4512">Dinbye</b><h1>We’ll be back soon.</h1><p>Our website is undergoing maintenance. Please try again later.</p><p lang="zh">网站维护中，请稍后再试。</p></main></html>',
+        rename('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Dinbye · Maintenance</title><main style="max-width:640px;margin:18vh auto;padding:32px;font:18px/1.55 system-ui"><b style="color:#db4512">Dinbye</b><h1>We’ll be back soon.</h1><p>Our website is undergoing maintenance. Please try again later.</p><p lang="zh">网站维护中，请稍后再试。</p></main></html>',b8),
         {
           status: 503,
           headers: {
@@ -483,9 +503,6 @@ async function handle(ctx) {
         },
       );
   }
-  const query = (sql, ...args) => db.prepare(sql).bind(...args);
-  const data = async () =>
-    merge(db ? (await db.prepare("SELECT * FROM content").all()).results : []);
   const fileId = p.split("/").at(-1);
   async function review(x) {
     if (!env.SCANNER) fail(409, "请先配置扫描服务");
@@ -552,7 +569,7 @@ async function handle(ctx) {
         ...(priv
           ? {
               "Content-Disposition":
-                'attachment; filename="Dinbye-' +
+                'attachment; filename="DINBYDIS-' +
                 fileId.slice(8) +
                 "." +
                 extension(x.mime) +
@@ -571,7 +588,7 @@ async function handle(ctx) {
                 ...(x.mime === "application/pdf"
                   ? {
                       "Content-Disposition":
-                        "attachment; filename=Dinbye-certificate.pdf",
+                        "attachment; filename=DINBYDIS-certificate.pdf",
                     }
                   : {}),
               }
@@ -601,6 +618,7 @@ async function handle(ctx) {
         (x) =>
           x.active && (!x.publishAt || Date.parse(x.publishAt) <= Date.now()),
       );
+    if(d.settings.identity?.domain) origin="https://"+identity(d.settings).domain;
     const options = {
       ...d.options,
       hideAttachment: !db || !(await enabled(env, query)),
@@ -676,10 +694,17 @@ async function handle(ctx) {
     return out(page.html, page.status);
   }
   if (p === "/api/catalog" && !post) {
-    const d = await data();
+    const d = await data(), catalogBrand=identity(d.settings);
     return json({
       groups: groupMap(d.options, d.products),
-      products: d.products.filter((x) => x.active),
+      identity: {
+        name:catalogBrand.name, short:catalogBrand.short, pdf:catalogBrand.pdf,
+        pdfLine:catalogBrand.pdfLine, tagline:catalogBrand.tagline,
+        accent:catalogBrand.accent, domain:catalogBrand.domain||new URL(origin).hostname,
+        logo:logoURL(d.settings,catalogBrand)
+      },
+      products: d.products.filter((x) => x.active).map(item=>({...item,
+        name:rename(item.name,catalogBrand),text:rename(item.text,catalogBrand)})),
       email: d.settings.email,
       phone: d.settings.phone,
     });
@@ -1454,6 +1479,7 @@ async function handle(ctx) {
       options:
         role === "admin" ? d.options : { ...d.options, work62: undefined },
       settingsVersion: await digest(JSON.stringify(d.options)),
+      ...(role==="admin" ? {brandVersion:await digest(JSON.stringify([d.settings,d.options])),brandValues:identity(d.settings),siteHost:new URL(publicOrigin(env,u)).hostname} : {}),
       groups: groupMap(d.options),
       role,
       actor,
@@ -1560,8 +1586,8 @@ async function handle(ctx) {
                       }[x.lang] || "English") +
                       ". Preserve line breaks and markdown. First line is the title. Return only translation."
                     : x.mode === "article"
-                      ? "Write an English procurement guide with short Markdown sections for Dinbye based on supplied topic and facts. No invented data or certifications."
-                      : "Write only a concise English product description for Dinbye, 40–65 words, grounded strictly in supplied specs. Do not invent claims, numbers or certifications.",
+                      ? "Write an English procurement guide with short Markdown sections for " + b8.name + " based on supplied topic and facts. No invented data or certifications."
+                      : "Write only a concise English product description for " + b8.name + ", 40–65 words, grounded strictly in supplied specs. Do not invent claims, numbers or certifications.",
           },
           { role: "user", content: str(x.text, 16500) },
         ],
@@ -1579,7 +1605,29 @@ async function handle(ctx) {
       items.length > 80
     )
       fail();
-    const context = ["products", "options"].includes(kind)
+    if (kind==="settings" && x.brandPublish===true) {
+      if(role!=="admin") fail(403,"仅管理员可以发布品牌资料");
+      const d=await data();
+      if(items.length!==1 || x.version!==await digest(JSON.stringify([d.settings,d.options])))
+        fail(409,"设置已在其他窗口更新。请刷新后再保存。");
+      const raw=items[0], cfg=cleanIdentity(raw, fail);
+      const site=clean("settings",{...d.settings,identity:cfg,logo:raw.logo,
+        email:raw.email,extraEmails:raw.extraEmails,phone:raw.phone,whatsapp:raw.whatsapp});
+      if(site.logo?.startsWith("/media/")||cfg.icon.startsWith("/media/")){
+        for(const src of [site.logo,cfg.icon]) if(src?.startsWith("/media/")){
+          const image=await query("SELECT mime FROM assets WHERE id=?",src.slice(7)).first();
+          if(!image || !/^image\/(png|jpeg|webp)$/.test(image.mime)) fail(400,"找不到已上传的品牌图片");
+        }
+      }
+      const o=d.options;
+      if(cfg.domain!==d.settings.identity?.domain && cfg.domain && (cfg.domain.endsWith(".invalid") || cfg.domain.endsWith(".local")))fail(400,"请填写公网域名");
+      o.accent=cfg.accent;
+      o.showcase={...o.showcase,operator:str(raw.operator,650),office:str(raw.office,650),city:str(raw.city,650)};
+      const put=(kind,v)=>query("INSERT OR REPLACE INTO content VALUES(?,?,?)",kind,"main",JSON.stringify(v));
+      await db.batch([...snapshot(query,actor,"发布品牌资料"),put("settings",site),put("options",o)]);
+      return json({ok:true});
+    }
+    const context = ["products", "options","settings"].includes(kind)
       ? await data()
       : null;
     if (kind === "products" && x.baseProducts) {
@@ -1594,6 +1642,10 @@ async function handle(ctx) {
     }
     const allowed = context ? groupMap(context.options) : groups;
     const values = items.map((v) => clean(kind, v, allowed));
+    if(kind==="settings") for(const v of values){
+      if(context.settings.identity) v.identity=context.settings.identity;
+      else delete v.identity;
+    }
     if (kind === "options") {
       const existing = context.options;
       for (const val of values) {
