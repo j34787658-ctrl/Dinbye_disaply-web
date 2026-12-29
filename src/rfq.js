@@ -1,3 +1,4 @@
+import {identity,fromName} from "./identity.js";
 // Private RFQ formats only. Never unpack an archive, render a message, or trust the browser MIME.
 const office = "application/vnd.openxmlformats-officedocument.";
 const types = {
@@ -175,6 +176,8 @@ function encode(buf) {
   return btoa(s);
 }
 export async function sendRFQ(env, q, id, item, claim, sender, key) {
+  const row = await q("SELECT body FROM content WHERE kind='settings' AND id='main'").first();
+  const b8=identity(JSON.parse(row?.body || "{}"));
   const fields = JSON.parse(item.body),
     tos = recipients(env.MAIL_TO);
   if (!tos.length) return { status: 400 };
@@ -242,7 +245,7 @@ export async function sendRFQ(env, q, id, item, claim, sender, key) {
       ).first();
       if (!a) throw Error();
       let name =
-        filename(f.name) || "Dinbye-" + f.id.slice(8) + "." + extension(a.mime);
+        filename(f.name) || b8.name+"-" + f.id.slice(8) + "." + extension(a.mime);
       if (used.has(name)) name = used.size + 1 + "-" + name;
       used.add(name);
       label = name;
@@ -276,7 +279,7 @@ export async function sendRFQ(env, q, id, item, claim, sender, key) {
     }
   }
   const text = [
-    "Dinbye · 客户询盘",
+    b8.name+" · 客户询盘",
     ...lines,
     ...(notes.length
       ? [
@@ -289,10 +292,10 @@ export async function sendRFQ(env, q, id, item, claim, sender, key) {
     ...(basic ? ["基础模式仅校验格式，未做病毒扫描。"] : []),
   ].join("\n");
   const msg = {
-    from: env.MAIL_FROM,
+    from: fromName(env.MAIL_FROM,b8),
     to: [tos[0]],
     ...(tos.length > 1 ? { bcc: tos.slice(1) } : {}),
-    subject: "Dinbye RFQ " + id,
+    subject: b8.name+" RFQ " + id,
     reply_to: fields.email,
     text,
   };
