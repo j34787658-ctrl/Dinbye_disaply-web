@@ -1,5 +1,6 @@
 (() => {
   const {
+    brandName = "DINBYDIS",
     pre,
     path,
     siteKey,
@@ -211,7 +212,7 @@
         if (!window.makePDF)
           await new Promise((ok, bad) => {
             const s = document.createElement("script");
-            s.src = "/pdf.js";
+            s.src = "/pdf.js?v=801";
             s.onload = ok;
             s.onerror = bad;
             document.head.append(s);
@@ -299,7 +300,7 @@
         const html = v.list
           .map(
             (m) =>
-              `<div class="msg ${m.speaker === "Dinbye" ? "agent" : ""}"><small>${e(m.speaker)}</small>${e(m.text)}</div>`,
+              `<div class="msg ${m.speaker === "Dinbye" ? "agent" : ""}"><small>${e(m.speaker==="Dinbye"?brandName:m.speaker)}</small>${e(m.text)}</div>`,
           )
           .join("");
         if (pane.innerHTML !== html) {
