@@ -39,7 +39,55 @@ const criteria = {
     "Send the exact display model. For a mount, include hole spacing and loaded weight. For a player or OPS module, include the slot or input type, power budget and required software.|提供屏幕准确型号。支架需核对孔距与总承重，播放器或 OPS 模块需核对插槽或接口、供电能力和软件要求。|Nennen Sie das Modell. Für Halterungen zählen Lochabstand und Gesamtlast, für Player oder OPS Steckplatz, Leistung und Software.|Indiquez le modèle. Pour le support, précisez entraxes et charge totale. Pour le lecteur ou OPS, précisez connectique, alimentation et logiciel.|Indique el modelo. Para soportes, detalle patrón de montaje y carga total. Para reproductor u OPS, indique conexión, potencia y software.",
   ],
 };
+// Only characteristics named in the catalog. Confirmation questions are not specs.
+const gearChecks = {
+  "accessory-0": [
+    "Screen sharing|投屏方式|Bildübertragung|Partage d’écran|Transmisión de pantalla",
+    "Wireless|无线|Drahtlos|Sans fil|Inalámbrica",
+    "Which laptop ports, operating systems and receivers are supported? Can guests present without installing software?|支持哪些电脑端口、操作系统和接收器？访客能否免安装投屏？|Welche Anschlüsse, Betriebssysteme und Empfänger werden unterstützt? Können Gäste ohne Installation präsentieren?|Quels ports, systèmes et récepteurs sont compatibles ? Un invité peut-il présenter sans installer de logiciel ?|¿Qué puertos, sistemas y receptores admite? ¿Los invitados pueden presentar sin instalar software?",
+  ],
+  "accessory-1": [
+    "Input device|输入设备|Eingabegerät|Périphérique de saisie|Dispositivo de entrada",
+    "Smart pen|智能笔|Digitalstift|Stylet intelligent|Lápiz inteligente",
+    "Does the pen work with the exact panel model and writing app? Does it need pairing or charging?|这款笔是否适配指定平板型号和书写软件？是否需要配对或充电？|Passt der Stift zum Displaymodell und zur Schreib-App? Muss er gekoppelt oder geladen werden?|Le stylet fonctionne-t-il avec ce modèle et cette application ? Faut-il le jumeler ou le charger ?|¿Funciona con este modelo de pantalla y la aplicación de escritura? ¿Requiere vinculación o carga?",
+  ],
+  "accessory-2": [
+    "Pickup pattern|拾音指向性|Richtcharakteristik|Directivité|Patrón polar",
+    "Omnidirectional|全向|Kugel|Omnidirectionnelle|Omnidireccional",
+    "How far is the farthest seat from the microphone? Check pickup range and the connection to the meeting computer.|最远的座位离麦克风有多远？请核对拾音距离以及与会议电脑的连接方式。|Wie weit ist der entfernteste Platz vom Mikrofon entfernt? Reichweite und Anschluss am Rechner prüfen.|À quelle distance se trouve le siège le plus éloigné du micro ? Vérifiez la portée et la connexion à l’ordinateur.|¿A qué distancia del micrófono queda el asiento más alejado? Compruebe el alcance y la conexión al ordenador.",
+  ],
+  "accessory-3": [
+    "Video resolution|视频分辨率|Videoauflösung|Résolution vidéo|Resolución de vídeo",
+    "1080p|1080p|1080p|1080p|1080p",
+    "Will the camera frame both ends of the table? Confirm the field of view, frame rate and host connection.|镜头能否拍到会议桌两端？请核对视场角、帧率和主机接口。|Sind beide Tischenden im Bild? Blickwinkel, Bildrate und Anschluss prüfen.|Les deux bouts de la table sont-ils dans le cadre ? Vérifiez l’angle de vue, la cadence et la connectique.|¿Se ven ambos extremos de la mesa? Confirme el ángulo de visión, los fotogramas por segundo y la conexión.",
+  ],
+  "accessory-4": [
+    "Stand design|支架形式|Bauform|Type de support|Diseño del soporte",
+    "A-frame mobile floor stand|人字形落地移动支架|Mobiler A-Ständer|Pied mobile en A|Soporte móvil de suelo en A",
+    "Will the assembled stand clear the narrowest doorway? Ask for the overall width, height, load limit and mounting pattern.|装好屏幕后能否通过最窄的门？请确认整机宽高、额定承重和安装孔距。|Passt der Aufbau durch die engste Tür? Gesamtbreite, Höhe, Traglast und Lochbild erfragen.|L’ensemble passe-t-il par la porte la plus étroite ? Demandez les dimensions, la charge admissible et les entraxes.|¿Cabe el conjunto por la puerta más estrecha? Confirme el ancho, la altura, la carga admisible y el patrón de montaje.",
+  ],
+  "accessory-5": [
+    "Base design|底座形式|Sockelform|Forme du socle|Forma de la base",
+    "K-shaped base for a touch terminal|触控一体机 K 型底座|K-Fuß für Touchterminal|Socle en K pour borne tactile|Base en K para terminal táctil",
+    "Does the base match the terminal? Request a dimensioned drawing showing the footprint, attachment points and cable exits.|底座是否适配这台触控一体机？请索取标明占地尺寸、固定点和出线位置的尺寸图。|Passt der Fuß zum Terminal? Maßzeichnung mit Stellfläche, Befestigung und Kabelauslässen anfordern.|Le socle convient-il à la borne ? Demandez un plan coté avec emprise au sol, fixations et sorties de câbles.|¿Es compatible con el terminal? Pida un plano con las dimensiones de la base, los anclajes y las salidas de cables.",
+  ],
+  "accessory-6": [
+    "Screen arrangement|屏幕布局|Bildschirmanordnung|Disposition des écrans|Disposición de las pantallas",
+    "Two screens, front and rear|双屏，前后布置|Zwei Displays, vorne und hinten|Deux écrans, avant et arrière|Dos pantallas, frontal y posterior",
+    "Can the site support both screens and the mounting hardware? Have the installer verify the structure, fixings and total load.|现场是否适合安装两块屏幕及吊装组件？请安装方核验建筑结构、固定方式与总荷载。|Ist die Montage beider Displays möglich? Tragwerk, Befestigung und Gesamtlast vom Fachbetrieb prüfen lassen.|Le site convient-il aux deux écrans et au support ? Faites vérifier la structure, les fixations et la charge totale par l’installateur.|¿Admite la estructura las dos pantallas y el soporte? Pida al instalador que verifique la estructura, los anclajes y la carga total.",
+  ],
+  "accessory-7": [
+    "Stand design|支架形式|Bauform|Type de support|Diseño del soporte",
+    "T-base mobile floor stand|T 型落地移动支架|Mobiler Ständer mit T-Fuß|Pied mobile en T|Soporte móvil de suelo en T",
+    "How far does the base extend into the aisle? Check base depth, screen centre height, mounting pattern and load limit.|底座会占用多少通道空间？请核对底座深度、屏幕中心高度、安装孔距及额定承重。|Wie weit ragt der Fuß in den Gang? Tiefe, Bildschirmmitte, Lochbild und Traglast prüfen.|Le pied empiète-t-il sur le passage ? Vérifiez la profondeur, la hauteur du centre de l’écran, les entraxes et la charge admissible.|¿Cuánto sobresale la base hacia el pasillo? Confirme su fondo, la altura del centro de la pantalla, los orificios y la carga admisible.",
+  ],
+};
+const gearFact = (p, L) => p?.group === "gear" && Object.hasOwn(gearChecks, p.id)
+  ? gearChecks[p.id].map(L) : null;
+
 const comparisons = [
+  ["conference-accessories", ["accessory-0", "accessory-1", "accessory-2", "accessory-3"]],
+  ["display-stand-or-ceiling-mount", ["accessory-4", "accessory-5", "accessory-6", "accessory-7"]],
   ["v100-65-vs-75", ["e-series"], 65, 75],
   ["v100-86-vs-98", ["e-series"], 86, 98],
   ["kiosk-a-vs-b", ["a-kiosk", "b-kiosk"]],
@@ -54,6 +102,7 @@ export function guides(products) {
       products.some(
         (p) =>
           p.id === id &&
+          (!Object.hasOwn(gearChecks, id) || p.group === "gear") &&
           (!a ||
             [a, b].every((n) => p.sizes.split(/,\s*/).includes(String(n)))),
       ),
@@ -89,8 +138,19 @@ export function searchContent({
   const heading = L(
     "Display buying guides|商显采购指南|Kaufberatung für Displays|Guides d’achat d’écrans|Guías de compra de pantallas",
   );
+  const confirmLabel = L("Check before ordering|下单前核对|Vor der Bestellung prüfen|À vérifier avant commande|Antes de hacer el pedido");
+  const accessory = (p) => {
+    const info = gearFact(p, L);
+    if (!info || p.specs.trim()) return "";
+    const [key, value, check] = info;
+    return `<div class="spec" id="specs"><h2>${e(t("Specifications","产品规格"))}</h2><table><tr><th scope="row">${e(key)}</th><td>${e(value)}</td></tr></table><p><strong>${e(confirmLabel)}</strong></p><p>${e(check)}</p><p>${a(q + "?id=" + p.id, request + " ↗")}</p></div>`;
+  };
   const guideName = ([slug, , x, y]) =>
-    slug === "kiosk-a-vs-b"
+    slug === "conference-accessories"
+      ? L("Which meeting room accessories do you need?|会议室需要哪些配件？|Welches Zubehör braucht ein Konferenzraum?|Quels accessoires choisir pour une salle de réunion ?|¿Qué accesorios necesita una sala de reuniones?")
+      : slug === "display-stand-or-ceiling-mount"
+      ? L("Mobile display stand or dual-screen ceiling mount?|移动支架还是双屏吊架？|Mobiler Ständer oder Deckenhalterung für zwei Displays?|Pied mobile ou support de plafond pour deux écrans ?|¿Soporte móvil o de techo para dos pantallas?")
+      : slug === "kiosk-a-vs-b"
       ? L("A vs B Series self-service kiosks: which screen size fits?|A 系列与 B 系列自助终端怎么选？|Kiosk der A- oder B-Serie: Welche Größe passt?|Bornes A et B : quelle taille choisir ?|Quioscos A y B: ¿qué tamaño elegir?")
       : slug === "lcd-wall-vs-led"
       ? L("LCD video wall or modular LED? Seams and pixel pitch|LCD 拼接屏和模组化 LED 怎么选？拼缝与点间距|LCD-Videowand oder LED-Module? Fugen und Pixelabstand|Mur LCD ou LED modulaire ? Joints et pas de pixel|¿Videowall LCD o LED modular? Juntas y paso de píxel")
@@ -208,6 +268,35 @@ export function searchContent({
         ]),
       );
 
+    } else if (slug === "conference-accessories" || slug === "display-stand-or-ceiling-mount") {
+      const meeting = slug === "conference-accessories";
+      summary = meeting
+        ? L("For guest presentations, start with the laptop and receiver. For hybrid meetings, check what remote participants can hear and see from the farthest seat.|访客演示先核对电脑与接收器。混合会议还要测试远端参会者能否看清、听清坐在会议桌最远端的人。|Für Gastvorträge zuerst Laptop und Empfänger prüfen. Bei hybriden Meetings testen, ob entfernte Teilnehmer auch den hintersten Platz gut sehen und hören.|Pour les présentations, vérifiez le portable et le récepteur. En réunion hybride, testez le son et l’image de la place la plus éloignée depuis un poste distant.|Para presentar, compruebe el portátil y el receptor. En reuniones híbridas, compruebe desde otra sala si se ve y se oye a quien ocupa el asiento más alejado.")
+        : L("Compare A-frame and T-base stands for a shared display. For two screens facing opposite directions, review a ceiling mount with your installer.|屏幕需跨会议室移动时，先比较人字形和 T 型移动支架。若两块屏幕需要分别朝向前后，请与安装方评估双屏吊架。|Für mobile Displays A- und T-Ständer vergleichen. Bei zwei entgegengesetzten Blickrichtungen eine Deckenhalterung mit dem Fachbetrieb prüfen.|Comparez les pieds en A et en T pour un écran mobile. Pour deux écrans dos à dos, étudiez une fixation au plafond avec votre installateur.|Compare los soportes en A y en T para mover una pantalla. Si dos pantallas miran en sentidos opuestos, consulte al instalador sobre el montaje en techo.");
+      content = table(
+        meeting
+          ? L("Meeting room checklist|会议室配件核对表|Checkliste für den Konferenzraum|Équipement de salle de réunion|Equipo para la sala de reuniones")
+          : L("Stand and mount checklist|支架与底座核对表|Checkliste für Halterungen|Comparatif des supports|Comparativa de soportes"),
+        [t("Products", "产品"), L("Design|产品特点|Bauart|Conception|Diseño"), confirmLabel],
+        ids.map((id) => {
+          const p = entry(id), [, value, check] = gearChecks[id].map(L);
+          return [pre + "/product/" + id + "#specs", name(p), value, check];
+        }),
+      ) + (meeting
+        ? answer(
+            L("How can a guest test screen sharing?|如何测试访客投屏？|Wie testen Gäste die Bildschirmübertragung?|Comment tester le partage pour un invité ?|¿Cómo probar la presentación de un invitado?"),
+            L("Try a visitor’s laptop with its usual security settings. Share slides, play a clip with sound, then switch presenters. Note any driver prompts and whether the meeting app shares the audio.|用访客电脑的日常安全设置打开演示文稿，播放一段有声视频，再换人投屏。记录是否提示安装驱动，以及会议软件能否同步分享声音。|Mit den üblichen Sicherheitseinstellungen Folien und ein Video mit Ton zeigen. Dann den Vortragenden wechseln. Treiberabfragen und Tonübertragung in der Konferenz-App notieren.|Sur le portable d’un invité, gardez les réglages de sécurité habituels. Partagez des diapositives puis une vidéo sonore. Changez de présentateur et notez les demandes de pilotes et le son reçu.|Con la configuración habitual de seguridad, comparta diapositivas y un vídeo con sonido. Cambie de ponente y anote si se necesitan controladores y si se recibe el audio."),
+          ) + answer(
+            L("How do I test the far seats?|如何测试远端座位？|Wie prüfe ich die hinteren Plätze?|Comment tester les places éloignées ?|¿Cómo probar los asientos más alejados?"),
+            L("Join the call from a second room. Ask people at both ends of the table to speak in turn and point to a note on the board. Record where speech becomes unclear or faces leave the frame. Send the seating sketch and distances with your enquiry.|从另一个房间加入会议，请桌子两端的人依次发言，并指向白板上的批注。标出听不清或人脸出画的位置，询价时附座位草图和距离。|Aus einem zweiten Raum teilnehmen. Personen an beiden Tischenden sprechen nacheinander und zeigen auf eine Notiz. Unklare Stimmen und fehlende Gesichter im Sitzplan markieren. Den Plan mit Abständen mitsenden.|Depuis une autre pièce, demandez aux personnes aux deux bouts de la table de parler à tour de rôle et de montrer une note. Indiquez sur un croquis les voix peu audibles et les visages hors champ. Joignez les distances.|Conéctese desde otra sala. Pida a las personas de ambos extremos que hablen por turnos y señalen una nota. Marque en un plano dónde se pierde claridad o se corta la imagen e incluya las distancias."),
+          )
+        : answer(
+            L("How do I compare two mobile stands?|两种移动支架怎么比较？|Wie vergleiche ich zwei mobile Ständer?|Comment comparer deux pieds mobiles ?|¿Cómo comparar dos soportes móviles?"),
+            L("Mark each base outline on the floor with tape. Check chair clearance and the turn into the next room. Compare the assembled dimensions with the narrowest doorway. Ask for the approved screen weight and mounting pattern for each stand.|用胶带在地面标出两种底座的轮廓，检查座椅空间和转入隔壁房间时的余量。将安装屏幕后的外形尺寸与最窄门洞比较，分别索取支架允许的屏幕重量和安装孔距。|Beide Grundflächen abkleben. Platz für Stühle und die Kurve zum nächsten Raum prüfen. Gesamtmaße mit der engsten Tür vergleichen. Zulässiges Displaygewicht und Lochbild je Ständer erfragen.|Marquez les deux bases au sol avec du ruban. Vérifiez le recul des chaises et le virage vers la pièce voisine. Comparez les dimensions montées à la porte la plus étroite. Demandez la charge admissible et les entraxes.|Marque ambas bases en el suelo con cinta. Compruebe las sillas y el giro hacia la sala siguiente. Compare las medidas del conjunto con la puerta más estrecha y pida el peso admitido y los orificios de cada modelo."),
+          ) + answer(
+            L("What should a two-screen enquiry include?|双屏吊装询价要提供什么？|Welche Angaben braucht eine Anfrage für zwei Displays?|Que préciser pour deux écrans suspendus ?|¿Qué indicar para dos pantallas suspendidas?"),
+            L("List each screen’s model, weight without its tabletop base, and horizontal and vertical mounting hole spacing. Mark both viewing directions and the desired height on a side view. Ask the installer to assess the complete assembly before ordering.|逐台列出型号、去掉桌面底座后的重量及横纵安装孔距。在侧视图上标注两个观看方向和期望高度。下单前请安装方评估完整的吊装方案。|Je Display Modell, Gewicht ohne Tischfuß sowie horizontale und vertikale Lochabstände angeben. Blickrichtungen und Höhe in einer Seitenansicht markieren. Vor Bestellung die gesamte Konstruktion fachlich prüfen lassen.|Indiquez le modèle, le poids sans pied et les entraxes de chaque écran. Sur une vue de côté, marquez les deux orientations et la hauteur souhaitée. Faites valider l’ensemble par l’installateur avant la commande.|Indique el modelo, el peso sin peana y las distancias horizontal y vertical entre orificios de cada pantalla. Marque ambas orientaciones y la altura en una vista lateral. Pida al instalador que revise el conjunto antes del pedido."),
+          ));
     } else if (slug === "kiosk-a-vs-b" || slug === "lcd-wall-vs-led") {
       const kiosk = slug === "kiosk-a-vs-b";
       const [first, second] = ids.map(entry);
@@ -281,13 +370,20 @@ export function searchContent({
       title: guideName(g),
       summary,
       photo: entry(ids[0]).image,
-      content: `<p class="guideLead">${e(summary)}</p>${content}<nav class="guideLinks"><b>${L("Product specifications|参数来源|Produktdaten|Fiches techniques|Fichas técnicas")}</b>${ids.map((id) => a(pre + "/product/" + id + "#specs", e(name(entry(id))) + " ↗")).join("")}</nav>${btn(q + "?id=" + ids[0], request)}`,
+      content: `<p class="guideLead">${e(summary)}</p>${content}<nav class="guideLinks"><b>${L("Product specifications|参数来源|Produktdaten|Fiches techniques|Fichas técnicas")}</b>${ids.map((id) => a(pre + "/product/" + id + "#specs", e(name(entry(id))) + " ↗")).join("")}</nav>${btn(ids.length > 1 ? q : q + "?id=" + ids[0], request)}`,
     };
   };
   return {
     heading,
     directory: available.map((g) => [guideName(g), pre + guidePath(g)]),
     links,
+    accessory,
+    accessoryProperty: (p, html) => {
+      if (!p || p.specs?.trim()) return;
+      const info = gearFact(p, L);
+      if (info && html.includes('<th scope="row">' + e(info[0]) + '</th><td>' + e(info[1]) + '</td>'))
+        return { name: info[0], value: info[1] };
+    },
     catalogTable,
     answer,
     matrix,
@@ -478,7 +574,9 @@ export function metadata({
       heading += " · " + range;
     const headlineFacts = specs(record,t).filter(x=>x.value.length<=52).slice(0,2)
       .map(x=>x.name+" "+x.value);
-    detail = ["Dinbye " + title, range, ...headlineFacts, desc]
+    const gear = !record.specs.trim() && gearFact(record, L);
+    const snippet = gear && ["fr", "de", "es"].includes(code) ? gear[2] : desc;
+    detail = ["Dinbye " + title, range, ...headlineFacts, snippet]
       .filter(Boolean)
       .join(" · ");
   } else if (path.startsWith("/products/")) {
@@ -557,6 +655,7 @@ export function graph({
   t,
   trail,
   items,
+  fallbackFact,
 }) {
   const url = (key) => origin + actual(key, options),
     org = { "@id": origin + "/#organization" },
@@ -629,6 +728,7 @@ export function graph({
   let entity;
   if (path.startsWith("/product/")) {
     const props = specs(record, t);
+    if (!props.length && fallbackFact) props.push(fallbackFact);
     if (record.sizes)
       props.unshift({ name: t("Size", "尺寸") + " (″)", value: record.sizes });
     entity = {
