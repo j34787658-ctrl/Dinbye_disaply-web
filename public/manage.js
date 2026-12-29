@@ -10,8 +10,109 @@ const e = (s) =>
         c
       ],
   );
-const logo =
-  '<div class="brand"><img width="32" src="/mark.svg" alt="">Dinbye</div>';
+const brandMeta8=k=>document.querySelector('meta[name="brand-'+k+'"]')?.content || "";
+const logo=`<img class="dbLogo" style="max-width:174px" src="${e(brandMeta8("logo") || "/mark.svg?v=801")}" alt="${e(brandMeta8("name")||"DINBYDIS")}">`;
+scopes.admin.push("identity8");
+function identityCenter8(){
+  const s=db.settings,b=db.brandValues,c=db.options.showcase || {};
+  const section=(n,title,desc,fields)=>`<section class="idCard"><div class="idHead"><span>${n}</span><h3>${title}</h3></div><p>${desc}</p><div class="form">${fields}</div></section>`;
+  const input=(key,label,v,max=100,type="text")=>field(key,label,v||"",type,`maxlength="${max}"`);
+  return `<style>
+  #identity8{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,30%);gap:22px;align-items:start}
+  #identity8 .idCard,.idProof{padding:24px;border:1px solid #dee3ed;border-radius:16px;background:#fff;min-width:0}
+  #identity8 .idCard{margin-bottom:18px}
+  #identity8 .form{margin:0;gap:18px 14px}
+  #identity8 label{font-weight:550;font-size:13px;color:#243957;display:block;min-width:0}
+  #identity8 input,#identity8 select,#identity8 textarea{width:100%;padding:10px 11px;min-height:43px;border:1px solid #cdd5e1;border-radius:8px;background:white;font-size:14px;margin-top:7px;min-width:0}
+  #identity8 input[type=color]{padding:4px;cursor:pointer}
+  #identity8 .upload{min-width:0;display:flex;gap:12px;flex-wrap:wrap;padding:13px;background:#f6f8fc;border-radius:12px}
+  #identity8 .upload div{min-width:142px}
+  #identity8 .upload img{object-fit:contain;max-height:56px;width:76px}
+  #identity8 .upload input[readonly]{display:none}
+  #identity8 .upload button{color:#1551a8;font-size:13px;padding:6px}
+  #identity8 .idHead{display:flex;gap:11px;align-items:center}
+  #identity8 .idHead span{color:#165ecc;background:#eaf2ff;border-radius:7px;padding:6px 9px;font-weight:700}
+  #identity8 h3{font-size:18px;color:#112c53;margin:0}
+  #identity8 p{color:#596982;font-size:13px;line-height:1.65;margin:9px 0 18px}
+  .idProof{position:sticky;top:16px;overflow-wrap:anywhere}
+  #identity8 .idSample{padding:28px 10px;margin:18px 0;text-align:center;border:1px solid #e4e9ef;border-radius:9px}
+  #identity8 .idSample img{max-width:95%;max-height:65px;margin:auto;object-fit:contain}
+  #identity8 .idSample b{display:block;font-size:21px}
+  #identity8 .idProof small{font-size:12px;color:#596982;padding:0;letter-spacing:.05em}
+  #identity8 .idProof .btn{background:var(--ink);color:white;margin-top:20px;width:100%;justify-content:center}
+  #identity8 .span{grid-column:1/-1}
+  .idProof hr{border:0;border-top:1px solid #e4e9ef;margin:18px 0}
+  .idProof strong{display:block;line-height:1.5;margin-top:7px}
+  @media(max-width:1120px){#identity8{grid-template-columns:1fr}.idProof{position:static}}
+  @media(max-width:650px){#identity8 .idCard,.idProof{padding:16px}#identity8 .form{grid-template-columns:minmax(0,1fr)}}
+  </style>
+  <form id="identity8"><div style="min-width:0">
+  ${section("01","品牌标识","默认使用双 D 字标。自定义 Logo 建议使用透明 PNG，浏览器图标建议使用正方形 PNG。",
+    input("name","品牌名称",b.name,48)+input("short","英文简称（选填）",b.short,18)+
+    upload("logo","品牌 Logo",s.logo)+upload("icon","浏览器图标",b.icon).replace("</div></div>",'</div><button type="button" id="resetIcon">恢复默认</button></div>'))}
+  ${section("02","网站视觉与宣传语","颜色与字体应用于全站。宣传语显示在页脚，留空时沿用各语言原有文案。",
+    input("ink","主色",b.ink,7,"color")+input("accent","强调色",b.accent,7,"color")+
+    '<label class="span">网站字体'+selector("font",{inter:"Inter · 几何无衬线",system:"系统字体 · 跟随设备",humanist:"Verdana · 宽体易读",editorial:"Georgia · 衬线"},b.font)+'</label>'+
+    input("tagline","国际版宣传语",b.tagline)+input("taglineZh","中文宣传语",b.taglineZh))}
+  ${section("03","企业与联系方式","与「企业与联系」及页脚共用信息。请使用真实企业名称。这里的邮箱对外公开，不会改变询盘收件人。",
+    input("operator","企业名称",c.operator,650)+input("city","城市 / 所在地",c.city,650)+
+    input("office","办公地址",c.office,650)+input("phone","电话",s.phone,32,"tel")+
+    input("email","主要邮箱",s.email,150,"email")+input("extraEmails","其他邮箱（英文逗号分隔）",s.extraEmails,350)+
+    input("whatsapp","WhatsApp（含区号，纯数字）",s.whatsapp,15))}
+  ${section("04","正式域名与搜索信息","正式域名用于规范网址、多语言链接和站点地图。请先在 Cloudflare 绑定新域名。单页 SEO 设置优先。",
+    field("domain","正式域名",b.domain,"text",'placeholder="'+e(db.siteHost)+'" maxlength="255"')+
+    input("seo","英文首页 SEO 标题",b.seo,120)+
+    field("summary","英文首页搜索摘要",b.summary,"area",'maxlength="240"')+
+    field("profile","GEO · 品牌简介（用于组织结构化数据）",b.profile,"area",'maxlength="400"'))}
+  ${section("05","产品目录与询盘邮件","PDF 用于英文目录及规格书。发件名留空跟随品牌，只修改显示名称，保留原发件地址和收件设置。",
+    input("pdf","PDF 英文品牌名",b.pdf,60)+input("pdfLine","PDF 英文页脚说明",b.pdfLine,110)+input("sender","询盘邮件发件人名称",b.sender,48))}
+  </div>
+  <div class="idProof"><h3>品牌预览</h3><div class="idSample"><img id="logo8" alt=""><b id="word8"></b><div id="tag8" style="margin-top:12px;font-size:13px"></div></div>
+  <small>网站标签页</small><div style="display:flex;align-items:center;gap:10px;margin-top:8px"><img id="ico8" alt="" width="21" height="21"><span id="seo8"></span></div>
+  <hr><small>正式域名</small><strong id="host8"></strong><hr><small>询盘邮件发件人</small><strong id="send8"></strong>
+  <button class="btn" type="submit">保存并发布</button><p style="margin-bottom:0">发布前自动保存快照。可在「备份与恢复」中找回之前的网站内容。</p></div></form>`;
+}
+function connectIdentity8(){
+  const form=$("#identity8"), data=()=>Object.fromEntries(new FormData(form));
+  const logoSource=brandMeta8("logo"), b=db.brandValues;
+  const render=()=>{
+    const v=data(),name=v.name.trim()||"DINBYDIS";
+    const useOriginal=!db.settings.logo && name===b.name;
+    const img=$("#logo8");
+    img.hidden=!v.logo&&!useOriginal;
+    if(!img.hidden){
+      let src=v.logo||logoSource;
+      if(!v.logo && src.startsWith("data:image/svg+xml,")){
+        const svg=decodeURIComponent(src.split(",")[1]).replaceAll(b.accent,"ACCENT_COLOR").replaceAll(b.ink,v.ink).replaceAll("ACCENT_COLOR",v.accent);
+        src="data:image/svg+xml,"+encodeURIComponent(svg);
+      }
+      img.src=src;
+    }
+    $("#word8").textContent=img.hidden?name:"";
+    $("#word8").style.color=v.ink;
+    $("#tag8").textContent=v.tagline||v.taglineZh||"Commercial display solutions";
+    $("#tag8").style.color=v.accent;
+    $("#tag8").style.fontFamily={system:"system-ui",inter:"Inter",humanist:"Verdana",editorial:"Georgia"}[v.font];
+    $("#host8").textContent=v.domain.trim()||db.siteHost;
+    $("#send8").textContent=v.sender.trim()||name;
+    $("#seo8").textContent=v.seo.trim()||name;
+    $("#ico8").src=v.icon||"/mark.svg?v=801";
+  };
+  for(const [id,k] of [["#resetLogo","logo"],["#resetIcon","icon"]])
+    $(id).onclick=()=>{form.elements[k].value="";const box=$(id).closest(".upload");box.querySelector('input[type="file"]').value="";box.querySelector("img").hidden=true;render()};
+  form.addEventListener("input",render);
+  form.addEventListener("change",render);
+  form.onsubmit=guard(async()=>{
+    const v=data();
+    if(!v.name.trim())throw Error("请填写品牌名称");
+    if(v.domain.trim()!==b.domain && !confirm("将更新网站规范网址和站点地图，已确认域名在 Cloudflare 正常访问？")) return;
+    await api("save",{kind:"settings",brandPublish:true,version:db.brandVersion,items:[v]});
+    sessionStorage.setItem("brand8Saved","1");
+    location.reload();
+  });
+  attachUploads();render();
+}
+
 let db,
   tab = "home",
   offset = 0,
@@ -24,6 +125,7 @@ const stage = {
 };
 const pages = {
   home: "工作概览",
+  identity8: "品牌管理中心",
   monitor: "安全监控中心",
   products: "产品管理",
   posts: "文章管理",
@@ -122,7 +224,10 @@ async function load() {
         (b.date || "").localeCompare(a.date || "") ||
         a.rank - b.rank,
     );
+  const saved8=sessionStorage.getItem("brand8Saved")==="1";
+  if(saved8){sessionStorage.removeItem("brand8Saved");tab="identity8"}
   show();
+  if(saved8) toast("品牌资料已发布");
 }
 function leadRows(rows) {
   return rows.length
@@ -257,9 +362,11 @@ function footerEditor(form) {
   return sync;
 }
 function settings() {
-  const s = db.settings;
+  const s = {...db.settings};
+  for(const k of ["title","cnTitle","subtitle","cnSubtitle","seo","about","cnAbout"])
+    if(s[k]) s[k]=s[k].replace(/(^|[^a-zA-Z0-9@_.:/-])dinbye(?:display)?(?![a-zA-Z0-9_@]|\.[a-zA-Z0-9])/gi,(_,prefix)=>prefix+(brandMeta8("name")||"DINBYDIS"));
   return `<form id="settings" class="box form"><h3 class="span">品牌与首页</h3><p class="span">这里维护原始主图与文案。调整轮播顺序后，原始主图可能已移动、隐藏或删除。<a href="${root63}/edit" class="more">进入前台编辑，管理当前轮播 ↗</a></p><div class="span preview"><div class="row">首页预览 · 仅保存后公开 <button type="button" id="language">查看中文版</button></div><div><iframe id="live" title="首页预览"></iframe></div></div>
- ${upload("logo", "品牌 Logo · 留空使用 Dinbye 标志", s.logo)}${upload("hero", "首页首图 · 建议比例 2.65:1，主体靠右", s.hero)}
+ ${upload("logo", "品牌 Logo · 留空使用默认字标", s.logo)}${upload("hero", "首页首图 · 建议比例 2.65:1，主体靠右", s.hero)}
  ${field("title", "英文主标题 · 建议两行", s.title, "area", 'required maxlength="45"')}${field("cnTitle", "中文主标题", s.cnTitle, "text", 'required maxlength="18"')}${field("seo", "英文首页 SEO 标题", s.seo, "text", "required")}
  ${field("subtitle", "英文副标题", s.subtitle, "area", 'maxlength="120"')}${field("cnSubtitle", "中文副标题", s.cnSubtitle, "area", 'maxlength="60"')}
  <h3 class="span" id="footerHeading">页脚联系方式</h3>
@@ -497,7 +604,7 @@ function exportCSV() {
     new Blob(["\ufeff", text], { type: "text/csv;charset=utf-8" }),
   );
   a.download =
-    "Dinbye-" + tab + "-" + new Date().toISOString().slice(0, 10) + ".csv";
+    (brandMeta8("name")||"DINBYDIS")+"-" + tab + "-" + new Date().toISOString().slice(0, 10) + ".csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
@@ -543,7 +650,7 @@ function show() {
   } catch {}
   clearInterval(roomTimer);
   if (!accessible(tab)) tab = "home";
-  panel.innerHTML = `<aside>${logo}<small>百壹独立站 6.4.2 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
+  panel.innerHTML = `<aside>${logo}<small>网站管理 · ${e(db.actor)}</small><div class="tabsMenu">${Object.entries(
     pages,
   )
     .map(([k, v], i) =>
@@ -553,8 +660,13 @@ function show() {
     )
     .join(
       "",
-    )}</div><button id="logout">退出登录</button></aside><section class="workspace"><div class="row top"><h2>${pages[tab]}</h2><div class="actions">${["admin", "editor"].includes(db.role) ? '<a class="btn small vEdit" href="' + root63 + '/edit">✎ 前台编辑</a>' : ""}<button id="refresh">刷新</button><a class="btn small" target="_blank" href="/">查看网站 ↗</a></div></div>${tab === "home" ? home() : tab === "settings" ? settings() : panels2[tab] ? '<div id="proPanel"></div>' : list()}</section>`;
-  renderExtra().catch((err) => toast(err.message));
+    )}</div><button id="logout">退出登录</button></aside><section class="workspace"><div class="row top"><h2>${pages[tab]}</h2><div class="actions">${["admin", "editor"].includes(db.role) ? '<a class="btn small vEdit" href="' + root63 + '/edit">✎ 前台编辑</a>' : ""}<button id="refresh">刷新</button><a class="btn small" target="_blank" href="/">查看网站 ↗</a></div></div>${tab === "home" ? home() : tab === "identity8" ? identityCenter8() : tab === "settings" ? settings() : panels2[tab] ? '<div id="proPanel"></div>' : list()}</section>`;
+  renderExtra().then(()=>{
+    // Re-label historical admin section headings only. Do not change records or form values.
+    for(const el of $$("#proPanel small,#proPanel h3,#proPanel h4,#proPanel .msg>small"))
+      for(const node of el.childNodes) if(node.nodeType===3)
+        node.textContent=node.textContent.replace(/\bDinbye\b(?![.\-@])/gi,()=>brandMeta8("name")||"DINBYDIS");
+  }).catch((err) => toast(err.message));
   if (["editor", "support"].includes(db.role))
     $$('[data-go="leads"]').forEach((n) => n.remove());
   $$("[data-go]").forEach(
@@ -583,6 +695,7 @@ function show() {
     login();
   });
   $("#refresh").onclick = guard(load);
+  if ($("#identity8")) connectIdentity8();
   if ($("#settings")) {
     const refreshFooter = footerEditor($("#settings"));
     let previewCN = false;
@@ -611,7 +724,7 @@ function show() {
       lead.querySelector(".heroimg").src = values.hero;
       if (values.logo)
         doc.querySelector(".bar a").innerHTML =
-          '<img class="logo" src="' + e(values.logo) + '" alt="Dinbye">';
+          '<img class="logo" src="' + e(values.logo) + '" alt="品牌">';
     }
     frame.onload = preview;
     frame.src = root63 + "/preview";
@@ -626,7 +739,10 @@ function show() {
       if (!ev.target.reportValidity()) return;
       if (ev.target.elements.extraEmails.value.length > 350)
         throw Error("其他公开邮箱合计不能超过 350 个字符");
-      return save([Object.fromEntries(new FormData(ev.target))]);
+      const fields=Object.fromEntries(new FormData(ev.target));
+      for(const k of ["title","cnTitle","subtitle","cnSubtitle","seo","about","cnAbout"])
+        if(ev.target.elements[k]?.defaultValue===fields[k])fields[k]=db.settings[k];
+      return save([fields]);
     });
     $("#resetLogo").onclick = () => {
       $("#settings").elements.logo.value = "";
