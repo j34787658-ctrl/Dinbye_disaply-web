@@ -147,7 +147,7 @@ try {
   const first = await runMonitor(env);
   assert.equal(first.hash.length, 64);
   await read({ op: "approve", hash: first.hash });
-  body = html.replace("Dinbye", "Changed");
+  body = html.replaceAll("DINBYDIS", "Changed");
   await runMonitor(env);
   await runMonitor(env);
   assert.equal(mail, 1);
