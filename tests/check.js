@@ -13,7 +13,10 @@ for (const path of paths)
   for (const lng of ["", "/zh", "/de", "/fr", "/es"]) {
     const { status, html } = page(lng + path);
     assert.equal(status, 200, path);
-    assert.ok(html.includes("Dinbye"));
+    assert.ok(html.includes('alt="DINBYDIS"'));
+    assert.ok(html.includes('property="og:site_name" content="DINBYDIS"'));
+    assert.doesNotMatch(html, /\bDinbye(?:display)?\b(?!\.)/);
+
     assert.doesNotMatch(html, /undefined|NaN/);
     for (const [, src] of html.matchAll(/(?:src|href)="(\/[^"]*)"/g)) {
       const url = new URL(src, base);
@@ -199,3 +202,11 @@ console.log(
     locations.size +
     " canonical pages, titles, descriptions, headings, JSON-LD, alternate links, images, robots and historical redirects.",
 );
+
+const sampleB = {name:"SampleTech",short:"ST",accent:"#1257ff",ink:"#203049",font:"system",
+  tagline:"Beyond the panel",seo:"SampleTech displays",summary:"Commercial solutions",profile:"Product support"};
+const brandedHTML=render(new URL(base+"/"),products,posts,{...settings,identity:sampleB},true,false).html;
+for (const needle of ['alt="SampleTech"', 'Beyond the panel','<title>SampleTech displays</title>',
+  '"alternateName":"ST"', '"description":"Product support"', 'info@dinbyedisplay.com', '--orange:#1257ff'])
+  assert.ok(brandedHTML.includes(needle),needle);
+assert.throws(()=>render(new URL(base+"/"),products,posts,{...settings,identity:{name:'x<bad>'}},true,false));
