@@ -836,7 +836,7 @@ export function render(
  <div class="choiceRow">${a(q + "?intent=sample&amp;id=" + id + "&amp;size=" + encodeURIComponent(selected), w.sample)} ${a(q + "?intent=meeting&amp;id=" + id + "&amp;size=" + encodeURIComponent(selected), w.meeting)}</div><div class="configBar">${ops(p, selected)}<button class="doc" data-pdf="${p.id}">${icon("download")} EN · PDF</button>${docs(p.id)}</div>
  ${p.video ? `<div class="external" data-video="${e(p.video)}"><button data-options>${w.video} · ${e(new URL(p.video).hostname)}</button></div>` : ""}
  ${productNotes(p, zh, L, rich)}
- ${!data && !extra ? `<div class="d61note" id="specs">${L("Send the model and mounting or connection details so we can check compatibility.|请提供配套型号与安装或连接要求，方便核对适配性。|Bitte Modell und Anschlussart angeben.|Indiquez le modèle et les connexions.|Indique el modelo y la conexión.")} ${a(q + "?id=" + p.id, request + " ↗")}</div>` : `<div class="spec" id="specs"><h2>${t("Specifications", "产品规格")}</h2>${sizeAnswer}${extra}<table>${data || row(label, title)}</table><p>${t("Images are illustrative. Confirm options and mounting dimensions before ordering.", "图片仅供参考，订购前请确认选配项和安装尺寸。")}</p></div>`}
+ ${!data && !extra ? guide.accessory(p) || `<div class="d61note" id="specs">${L("Send the model and mounting or connection details so we can check compatibility.|请提供配套型号与安装或连接要求，方便核对适配性。|Bitte Modell und Anschlussart angeben.|Indiquez le modèle et les connexions.|Indique el modelo y la conexión.")} ${a(q + "?id=" + p.id, request + " ↗")}</div>` : `<div class="spec" id="specs"><h2>${t("Specifications", "产品规格")}</h2>${sizeAnswer}${extra}<table>${data || row(label, title)}</table><p>${t("Images are illustrative. Confirm options and mounting dimensions before ordering.", "图片仅供参考，订购前请确认选配项和安装尺寸。")}</p></div>`}
  ${
    p.faq
      ? `<div class="faq"><h2>${t("Frequently asked questions", "常见问题")}</h2>${p.faq
@@ -1058,6 +1058,20 @@ export function render(
         .join("")
     : "";
   const style = `<link rel="stylesheet" href="/v2.css"><style>:root{--orange:${options.accent};--cols:${options.columns};--round:${options.radius}px}
+  ${comparisonPage?.[1].some(id => id.startsWith("accessory-")) ? `
+  .guideArticle .specScroll table{width:100%;min-width:0}
+  .guideArticle .specScroll :is(td,th){white-space:normal;overflow-wrap:break-word;line-height:1.55;vertical-align:top}
+  .guideArticle .specScroll tbody th{width:24%}
+  .guideArticle .specScroll td:first-of-type{width:23%}
+  @media(max-width:760px){
+    .guideArticle .specScroll :is(table,caption,tbody,tr,tbody th,td){display:block;position:static;width:100%;max-width:none;min-width:0;box-sizing:border-box}
+    .guideArticle .specScroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .guideArticle .specScroll tbody tr{border-top:1px solid var(--rule);padding:17px 0}
+    .guideArticle .specScroll tbody :is(th,td){border:0;box-shadow:none;padding:0;background:transparent}
+    .guideArticle .specScroll tbody th{font-size:17px}
+    .guideArticle .specScroll td:first-of-type{width:100%;margin:6px 0;color:#62625e}
+    .guideArticle .specScroll td:last-of-type{font-size:15px}
+  }` : ""}
   .productFacts{border-left:3px solid var(--orange);padding-left:20px;margin:20px 0 30px;overflow-wrap:anywhere}
   main .spec .productFacts h3{margin:0 0 10px;font-size:clamp(18px,1.6vw,24px);line-height:1.3}
   main .spec .productFacts p{margin:5px 0;font-size:16px;line-height:1.55;color:inherit}
@@ -1073,6 +1087,7 @@ export function render(
   @media(max-width:760px){.footerContact .contactGroup{grid-template-columns:32px minmax(0,1fr);gap:9px}.footerContact .contactCircle{width:32px;height:32px}.footerContact .contactLine a{font-size:14px;padding:2px 0}}
   </style>`;
 
+  const pageBody = paint(body, "page");
   if (indexable)
     ld = graph({
       canonical,
@@ -1090,10 +1105,11 @@ export function render(
       t,
       trail,
       items,
+      fallbackFact: path.startsWith("/product/") && guide.accessoryProperty(record, pageBody),
     });
   const result = {
     status,
-    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}${shareMeta}<meta property="og:type" content="${shareType}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css?v=642-footer2">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><style>${themeCSS(skin)}</style><script src="/site.js?v=642" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${paint(nav,"head")}<main>${paint(body,"page")}</main>${paint(footer(extra3.footer),"foot")}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
+    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}${shareMeta}<meta property="og:type" content="${shareType}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css?v=642-footer2">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><style>${themeCSS(skin)}</style><script src="/site.js?v=642" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${paint(nav,"head")}<main>${pageBody}</main>${paint(footer(extra3.footer),"foot")}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
   };
   if (Object.keys(options.seoPages).length)
     result.html = result.html.replace(
