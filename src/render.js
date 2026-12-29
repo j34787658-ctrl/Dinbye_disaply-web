@@ -108,7 +108,7 @@ function extraCopy(fragment, region, path, code, visual, fields) {
       const href=part.match(/ href="([^"]+)"/)?.[1] || "";
       const skip=parent?.skip || (tag==="small" && (cls==="span" || parent?.cls==="rfqPick")) ||
         cls==="span check" ||  /^(?:style|script|svg|textarea|option|select|time|template|picture|noscript|code)$/.test(tag) ||
-        /(?:^| )(?:socialLinks|brand|vHeroArt|slide|langMenu|language|cf-turnstile|x-empty|contactLine|x-section|cookie|privacyBar)(?: |$)/.test(cls) ||
+        /(?:^| )(?:productFacts|socialLinks|brand|vHeroArt|slide|langMenu|language|cf-turnstile|x-empty|contactLine|x-section|cookie|privacyBar)(?: |$)/.test(cls) ||
         / (?:data-v|aria-hidden="true"|id="(?:number|savedCount|count|feedback|rfqError|rfqPick)")/.test(part) ||
         /^(?:mailto:|tel:|https:\/\/wa\.me\/)/.test(href);
       const section=part.match(/ data-block="([^"]+)"/)?.[1] || parent?.section || "";
@@ -660,6 +660,10 @@ export function render(
           ];
         }),
     );
+    // Put an editable route to buying advice next to the article teasers.
+    if (guide.directory.length && sections.articles)
+      sections.articles = sections.articles.replace("</section>", ()=>
+        `<div style="margin-top:24px">${button("guide-hub",guide.heading,res,arrow,"more")}</div></section>`);
     sections.industries = `<section data-block="industries" class="wrap homeSection">${heading(solutions, sol, t("Explore solutions", "行业方案"), "industries")}${industryLinks}</section>`;
     sections.cta = `<section data-block="cta" class="wrap ribbon"><h2>${txt("cta", t("Talk to us", "联系我们"), "联系横幅标题")}</h2>${button("cta-link", request, q, arrow)}</section>`;
     const banner = zh
@@ -775,7 +779,21 @@ export function render(
           : ["/img/sp20.webp", "/img/sp21.webp"]
         : []),
     ];
-    const row = (key, v) => `<tr><th>${e(key)}</th><td>${e(v)}</td></tr>`;
+
+    // Short, visible answers come from the same catalog fields as the table.
+    const specValue = k => p.specs.split("\n").find(line=>line.startsWith(k+"|"))?.split("|")[2]?.trim();
+    const resolution=specValue("Resolution"), luminance=specValue("Brightness");
+    const sizeList = sizes.map(x=>x+"″").join(zh?"、":", ");
+    const facts = [
+      resolution && resolution.length<60 ? t("Resolution","分辨率")+" "+resolution : "",
+      luminance ? t("Brightness","亮度")+" "+luminance : "",
+    ].filter(Boolean).join(" · ");
+    const answerLabel=L("Which sizes are listed for {model}?|{model} 有哪些尺寸？|In welchen Größen gibt es {model}?|Quelles tailles pour {model} ?|¿Qué tamaños hay para {model}?").replace("{model}",()=>title);
+    const sizeAnswer = !meta.answer && sizes.length>1 && facts
+      ? `<div class="productFacts"><h3>${e(answerLabel)}</h3><p>${e(sizeList)}</p><p>${e(facts)}</p></div>`
+      : "";
+
+    const row = (key, v) => `<tr><th scope="row">${e(key)}</th><td>${e(v)}</td></tr>`;
     const data = p.specs
       .split("\n")
       .filter(Boolean)
@@ -813,12 +831,12 @@ export function render(
         .join("")}</table>`;
     }
     body =
-      frame(`<div class="crumb">${a(cat, label)} / ${a(cat + "/" + p.group, e(l(groups[p.group])))} / ${e(title)}</div><div class="split"><div><div class="pic"><img${item("products", p, "image", p.image, "产品主图")} id="mainpic" src="${e(p.image)}" alt="${e(title)}"></div>${list.length > 1 ? `<div class="thumbs">${list.map((x, i) => `<button data-src="${e(x)}"><img src="${e(x)}" alt="${i + 1}"></button>`).join("")}</div>` : ""}</div>
+      frame(`<div class="crumb">${a(cat, label)} / ${a(cat + "/" + p.group, e(l(groups[p.group])))} / ${e(title)}</div><div class="split"><div><div class="pic"><img${item("products", p, "image", p.image, "产品主图")} id="mainpic" fetchpriority="high" src="${e(p.image)}" alt="${e(title)}"></div>${list.length > 1 ? `<div class="thumbs">${list.map((x, i) => `<button data-src="${e(x)}"><img src="${e(x)}" loading="lazy" alt="${e(title)} · ${L("Image|图片|Bild|Image|Imagen")} ${i + 1}"></button>`).join("")}</div>` : ""}</div>
  <div>${kicker(l(groups[p.group]))}<h1${item("products", p, "name", title, "产品名称")}>${e(title)}</h1><div class="rich"${item("products", p, "text", desc, "产品介绍")}>${rich(desc)}</div><div class="tabs">${sizes.map((x) => a(product(p) + "?size=" + encodeURIComponent(x), e(x) + "″", selected === x ? "sel" : "")).join("")}</div>${btn(q + "?id=" + id + "&amp;size=" + encodeURIComponent(selected), request)} <button class="print more">${icon("download")} ${t("Print / Save PDF", "打印或存为 PDF")}</button></div></div>
  <div class="choiceRow">${a(q + "?intent=sample&amp;id=" + id + "&amp;size=" + encodeURIComponent(selected), w.sample)} ${a(q + "?intent=meeting&amp;id=" + id + "&amp;size=" + encodeURIComponent(selected), w.meeting)}</div><div class="configBar">${ops(p, selected)}<button class="doc" data-pdf="${p.id}">${icon("download")} EN · PDF</button>${docs(p.id)}</div>
  ${p.video ? `<div class="external" data-video="${e(p.video)}"><button data-options>${w.video} · ${e(new URL(p.video).hostname)}</button></div>` : ""}
  ${productNotes(p, zh, L, rich)}
- ${!data && !extra ? `<div class="d61note">${L("Send the model and mounting or connection details so we can check compatibility.|请提供配套型号与安装或连接要求，方便核对适配性。|Bitte Modell und Anschlussart angeben.|Indiquez le modèle et les connexions.|Indique el modelo y la conexión.")} ${a(q + "?id=" + p.id, request + " ↗")}</div>` : `<div class="spec" id="specs"><h2>${t("Specifications", "产品规格")}</h2>${extra}<table>${data || row(label, title)}</table><p>${t("Images are illustrative. Confirm options and mounting dimensions before ordering.", "图片仅供参考，订购前请确认选配项和安装尺寸。")}</p></div>`}
+ ${!data && !extra ? `<div class="d61note" id="specs">${L("Send the model and mounting or connection details so we can check compatibility.|请提供配套型号与安装或连接要求，方便核对适配性。|Bitte Modell und Anschlussart angeben.|Indiquez le modèle et les connexions.|Indique el modelo y la conexión.")} ${a(q + "?id=" + p.id, request + " ↗")}</div>` : `<div class="spec" id="specs"><h2>${t("Specifications", "产品规格")}</h2>${sizeAnswer}${extra}<table>${data || row(label, title)}</table><p>${t("Images are illustrative. Confirm options and mounting dimensions before ordering.", "图片仅供参考，订购前请确认选配项和安装尺寸。")}</p></div>`}
  ${
    p.faq
      ? `<div class="faq"><h2>${t("Frequently asked questions", "常见问题")}</h2>${p.faq
@@ -931,6 +949,8 @@ export function render(
     title = name(p);
     desc = copy(p);
     photo = p.image;
+    const advice = {"plan-a-room":"panels","delivery-access":"panels","shopfront":"window","meeting-room-rfq":"panels"};
+    const extraGuides=Object.hasOwn(advice,p.id) ? guide.links(advice[p.id]) : "";
     body = frame(
       `<article>${a(backlink, "← " + back)}${intro(title, "Dinbye", item("posts", p, "name", title, "文章标题"))}<div class="byline">${[p.author, p.topic].filter(Boolean).map(e).join(" · ")} ${p.updated ? e(L("Updated|更新于|Aktualisiert|Mis à jour|Actualizado")) + " " + e(p.updated) : ""} ${p.date ? `<time datetime="${p.date}">${p.date}</time>` : ""}${p.source ? `<a rel="noopener noreferrer" target="_blank" href="${e(p.source)}">${L("Source|信息来源|Quelle|Source|Fuente")} ↗</a>` : ""}</div><div class="pic"><img${item("posts", p, "image", photo, "文章封面")} src="${e(photo)}" alt="${e(title)}"></div><div${item("posts", p, "text", desc, "文章正文")}>${articleText(desc, rich, e, L)}</div>${guide.links(id === "shopfront" ? "window" : ["plan-a-room", "meeting-room-rfq", "delivery-access"].includes(id) ? "panels" : "")}${btn(q, request)}<div class="directory">${products
         .filter(
@@ -944,7 +964,7 @@ export function render(
         )
         .slice(0, 4)
         .map((x) => a(product(x), e(name(x))))
-        .join("")}</div></article>${relatedPosts(allPosts, p, articles, L)}`,
+        .join("")}</div>${extraGuides}</article>${relatedPosts(allPosts, p, articles, L)}`,
     );
   } else if (path === "/quote") {
     title = request;
@@ -1027,6 +1047,8 @@ export function render(
   if (addons?.some(x=>x.type==="main" && x.hidden) && !body.includes("<h1"))
     body = body.replace("<h2>","<h1>").replace("</h2>","</h1>");
   const misc = `<div id="floating" hidden></div><div id="feedback" role="status" hidden></div>${paint(chat,"chat")}<script type="application/json" id="config">${JSON.stringify(configData).replaceAll("<", "\\u003c")}</script><script defer src="/preferences.js"></script><script defer src="/buyer.js"></script>${siteKey ? '<script defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>' : ""}`;
+  const shareType = /^\/(?:guides|resources|news)\//.test(path) ? "article" : "website";
+  const shareMeta = `<meta property="og:locale" content="${({en:"en_US",zh:"zh_CN",de:"de_DE",fr:"fr_FR",es:"es_ES"})[code]}"><meta property="og:image:alt" content="${e(title)}"><meta name="twitter:image" content="${e(origin+photo)}"><meta name="twitter:image:alt" content="${e(title)}">`;
   const hreflang = indexable
     ? alternates(translations)
         .map(
@@ -1036,6 +1058,9 @@ export function render(
         .join("")
     : "";
   const style = `<link rel="stylesheet" href="/v2.css"><style>:root{--orange:${options.accent};--cols:${options.columns};--round:${options.radius}px}
+  .productFacts{border-left:3px solid var(--orange);padding-left:20px;margin:20px 0 30px;overflow-wrap:anywhere}
+  main .spec .productFacts h3{margin:0 0 10px;font-size:clamp(18px,1.6vw,24px);line-height:1.3}
+  main .spec .productFacts p{margin:5px 0;font-size:16px;line-height:1.55;color:inherit}
   .foot > div:first-child{min-width:0}
   .foot .footerContact{display:grid;grid-template-columns:minmax(0,1fr);gap:19px;margin:14px 0 0;font-style:normal}
   .footerContact .contactGroup{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:start}
@@ -1068,7 +1093,7 @@ export function render(
     });
   const result = {
     status,
-    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}<meta property="og:type" content="${path.startsWith("/news/") || path.startsWith("/guides/") || path.startsWith("/resources/") ? "article" : "website"}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css?v=642-footer2">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><style>${themeCSS(skin)}</style><script src="/site.js?v=642" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${paint(nav,"head")}<main>${paint(body,"page")}</main>${paint(footer(extra3.footer),"foot")}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
+    html: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${indexable ? '<meta name="robots" content="max-image-preview:large">' : '<meta name="robots" content="noindex,follow">'}${v.searchCode ? `<meta name="google-site-verification" content="${e(v.searchCode)}">` : ""}<link rel="stylesheet" href="/v3.css"><title>${e(docTitle)}</title><meta name="description" content="${e(summary)}"><meta property="og:image" content="${e(origin + photo)}"><link rel="canonical" href="${e(canonical)}">${hreflang}${shareMeta}<meta property="og:type" content="${shareType}"><meta property="og:site_name" content="Dinbye"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="${e(docTitle)}"><meta property="og:description" content="${e(summary)}"><meta property="og:url" content="${e(canonical)}"><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css?v=642-footer2">${style}<link rel="stylesheet" href="/modules.css"><link rel="stylesheet" href="/launch.css"><style>${themeCSS(skin)}</style><script src="/site.js?v=642" defer></script>${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>` : ""}</head><body>${v.announcement ? `<div class="announce">${e(v.announcement)}</div>` : ""}${paint(nav,"head")}<main>${paint(body,"page")}</main>${paint(footer(extra3.footer),"foot")}${s.whatsapp ? `<a class="wa" href="https://wa.me/${e(s.whatsapp)}" rel="noreferrer" target="_blank">WhatsApp ↗</a>` : ""}${misc}</body></html>`,
   };
   if (Object.keys(options.seoPages).length)
     result.html = result.html.replace(
