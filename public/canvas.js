@@ -24,6 +24,8 @@ const langs = {
 const names = {
   "/": "网站首页",
   "/products": "产品中心",
+  "/contact":"联系我们", "/list":"询价清单", "/compare":"产品对比", "/site-map":"网站地图",
+  "/privacy":"隐私政策", "/privacy-settings":"隐私设置", "/cookies":"Cookie 政策", "/policies":"政策和支持", "/saved":"收藏产品",
   "/about": "关于我们",
   "/resources": "文章与指南",
   "/articles": "文章中心",
@@ -178,6 +180,67 @@ function setPage(path) {
     notify("此页面由原后台管理，已为您打开首页");
   }
 }
+
+const looks7 = {
+  classic: ["经典白", "轻盈留白 · 延续原站版式", "#ebece9","#242723","#f05824"],
+  studio: ["深蓝展厅", "深蓝主视觉 · 圆角按钮", "#102136","#fff","#5a9ef6"],
+  catalog: ["产品目录", "紧凑首屏 · 多列产品卡", "#edf1f5","#173758","#5578a5"],
+  journal: ["品牌画册", "暖色纸感 · 衬线大标题", "#eee7da","#443829","#ac6b45"],
+};
+function themePicker7(){
+  const themes=design.visual.themes||{};
+  const global=themes.site||"classic", local=themes[page];
+  let look=local||global;
+  modal.innerHTML=`<style>
+  dialog:has(#themes7){width:min(660px,93vw)}
+  #themes7{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+  #themes7 button{display:grid;text-align:left;padding:10px;gap:5px;border:1px solid #d8e0e9;border-radius:12px;white-space:normal;justify-content:stretch;height:auto}
+  #themes7 button[aria-pressed=true]{border-color:#3066da;box-shadow:0 0 0 1px #3066da;background:#f2f6ff}
+  #themes7 small{color:#5a6881;font-size:12px}
+  #themes7 i{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:10px;overflow:hidden;padding:10px 16px;height:82px;border-radius:6px}
+  #themes7 b{font:700 18px/1 Arial;letter-spacing:-1px}
+  #themes7 b:after{content:"";display:block;width:45%;height:5px;background:var(--accent7);margin-top:8px;border-radius:6px}
+  #themes7 em{background:linear-gradient(150deg,#d2e7ea 20%,var(--accent7) 58%,#273757);height:52px;border:3px solid #161e2a;border-radius:3px}
+  #themes7 [data-look=journal] b{font:italic 22px Georgia}
+  #themes7 [data-look=catalog] em{height:34px;box-shadow:0 8px 0 -5px #173758}
+  #themes7 [data-look=studio] em{transform:perspective(170px) rotateY(-24deg)}
+  @media(max-width:520px){#themes7 i{padding:6px;height:60px}#themes7 em{height:36px}#themes7 b{font-size:14px}}
+  </style><div class="row spread"><h2>更换模板</h2><button id="cancel7">关闭</button></div>
+  <p>保留图片、文字与模块顺序。所有语言共用模板，发布前可撤销。</p>
+  <label>应用范围<select id="scope7"><option value="page">当前页面 · ${esc(pageTitle(page))}</option><option value="site">全站默认模板</option><option value="inherit">本页跟随全站 · ${looks7[global][0]}</option></select></label>
+  <div id="themes7">${Object.entries(looks7).map(([key,[name,desc,bg,ink,accent]])=>`<button data-look="${key}"><i aria-hidden="true" style="background:${bg};color:${ink};--accent7:${accent}"><b>Dinbye</b><em></em></i><strong>${name}</strong><small>${desc}</small></button>`).join("")}</div>
+  <div id="overrides7" hidden><label class="check"><input type="checkbox" id="uniform7">同时替换已单独设置的 ${Object.keys(themes).filter(k=>k!=="site").length} 个页面</label></div>
+  <p id="hint7"></p><div class="row"><button class="primary" id="apply7">应用到预览</button></div>`;
+  const display=()=>{
+    const mode=$("#scope7").value;
+    $("#overrides7").hidden=mode!=="site";
+    $("#hint7").textContent=mode==="site" && local && !$("#uniform7").checked ? "本页有独立模板，将保留原样。勾选上方选项可统一全站。" : "当前全站默认 · "+looks7[global][0]+"　/　本页 · "+looks7[local||global][0];
+    all("[data-look]").forEach(el=>{
+      el.disabled=mode==="inherit";
+      el.setAttribute("aria-pressed",String(look===el.dataset.look));
+    });
+  };
+  $("#scope7").onchange=ev=>{look=ev.target.value==="page"?(local||global):global;display()};
+  $("#uniform7").onchange=display;
+  all("[data-look]").forEach(el=>el.onclick=()=>{look=el.dataset.look;display()});
+  $("#cancel7").onclick=()=>modal.close();
+  $("#apply7").onclick=()=>{
+    const mode=$("#scope7").value;
+    change(()=>{
+      const next={...themes};
+      if(mode==="inherit") delete next[page];
+      else if(mode==="site"){
+        if($("#uniform7").checked)for(const k of Object.keys(next))delete next[k];
+        next.site=look;
+      }else next[page]=look;
+      design.visual.themes=next;
+    });
+    modal.close();selected="";layoutFocus="";refresh(true,"layout");
+  };
+  display();modal.showModal();
+}
+
+
 function shop() {
   const n = state.pages
     .map((p) => `<option value="${esc(p)}">${esc(pageTitle(p))}</option>`)
@@ -186,11 +249,12 @@ function shop() {
     `<header><div class="brandArea"><a class="square" href="${root63}" title="返回后台">${icon("back")}</a><img src="/mark.svg" width="29" alt=""><strong>Dinbye</strong><span id="indicator"></span></div>
  <div class="picker"><select id="page" aria-label="编辑页面">${n}</select><select id="lang" aria-label="编辑语言">${options(langs, lang)}</select></div>
  <div class="commands">${tool("undo", "撤销 Ctrl+Z", "undo")}${tool("redo", "重做 Ctrl+Y", "redo")}<button id="resume" hidden>草稿</button><button id="preview">${icon("eye")}预览</button><button id="draft" class="border">保存草稿</button><button id="publish" class="primary">发布修改</button></div></header>
- <div class="work"><main><div class="strip"><span id="path"></span><div class="devices">${tool("desktop", "桌面", "desktop")}${tool("tablet", "平板", "tablet")}${tool("phone", "手机", "phone")}</div><a target="_blank" rel="noopener" id="online">查看线上页面 ${icon("out")}</a></div>
+ <div class="work"><main><div class="strip"><div class="row" style="min-width:0"><button id="templates7" class="border" style="flex-shrink:0">更换模板</button><span id="path"></span></div><div class="devices">${tool("desktop", "桌面", "desktop")}${tool("tablet", "平板", "tablet")}${tool("phone", "手机", "phone")}</div><a target="_blank" rel="noopener" id="online">查看线上页面 ${icon("out")}</a></div>
  <div id="stage"><div id="window"><iframe id="view" title="可视化网页" sandbox="allow-same-origin"></iframe></div><div id="wait" hidden>生成预览…</div></div>
  <div class="hint">${icon("pen")}<span id="hint">点击标题直接输入，点击图片或按钮查看设置。所有页面共用一次发布。</span></div></main>
  <aside><div class="tabs"><button id="layout">页面布局</button><button id="properties">内容设置</button><button id="slides">首页轮播 <span id="count"></span></button></div><div id="inspector"></div></aside></div>
  <input type="file" hidden id="file" accept="image/png,image/webp,image/jpeg"><datalist id="targets">${state.pages.map((p) => `<option value="${esc(p)}">${esc(pageTitle(p))}</option>`).join("")}</datalist>`;
+  $("#templates7").onclick = themePicker7;
   $("#page").value = page;
   $("#page").onchange = (e) => {
     page = e.target.value;
@@ -698,7 +762,7 @@ function slidePanel(s) {
 function normalPanel() {
   const x = fields[selected];
   if (!x)
-    return `<h2>点选页面内容</h2><p>点击预览里的文字或图片，也可以从下方列表定位。</p><div class="list">${Object.entries(
+    return `<h2>点选页面内容</h2><p>点击预览里的文字或图片，也可搜索下方列表。导航层级、产品参数和政策正文请在后台对应栏目维护。</p><input id="search7" type="search" placeholder="搜索文字、链接或图片名称" aria-label="搜索内容"><div class="list">${Object.entries(
       fields,
     )
       .filter(([k]) => !k.startsWith("slide:"))
@@ -866,6 +930,10 @@ function inspector(which) {
     const button = $(selector);
     if (button) button[event] = fn;
   };
+  on("#search7",ev=>{
+    const q=ev.target.value.trim().toLowerCase();
+    all("[data-find]").forEach(el=>{const f=fields[el.dataset.find];el.hidden=![f.label,f.value,f.url].join(" ").toLowerCase().includes(q)});
+  },"oninput");
   on("#add", () => addSlide());
   on(
     "#interval",
@@ -1063,6 +1131,7 @@ const coreLabels = {
   banner: "自定义图文",
 };
 const newLabels = {
+  features: "图文卡片", links: "链接卡片",
   split: "左右图文",
   text: "文本区",
   picture: "通栏大图",
@@ -1088,6 +1157,8 @@ function locateBlock(id) {
 function layoutPanel(el) {
   const vis = design.visual,
     rows = vis.layouts[page] || [{ type: "main", id: "main" }];
+  const canReplace=/^\/(?:about|contact|solutions|page|company|markets)(?:\/|$)/.test(page);
+  const activeLook=vis.themes?.[page]||vis.themes?.site||"classic";
   const selectedRow = rows.find((r) => r.id === layoutFocus);
   const library = [
     ...Object.keys(newLabels),
@@ -1111,7 +1182,7 @@ function layoutPanel(el) {
       `<label>${title}<select data-prop="${k}">${options(list, b[k] ?? def)}</select></label>`;
     const qty = [
       "catalog",
-      "gallery",
+      "features", "links", "gallery",
       "stories",
       "press",
       "faq",
@@ -1119,16 +1190,19 @@ function layoutPanel(el) {
       "news",
       "featured",
     ].includes(n);
+    const similar=[["features","links"],["text","split","action"],["picture","gallery"]].find(x=>x.includes(n));
     return `<div class="adjust"><strong>${blockLabels[n]}设置</strong>
+  ${similar?pick("切换模块版式","type",Object.fromEntries(similar.map(k=>[k,newLabels[k]])),n):""}
   ${custom ? pick("底色", "tone", { white: "白色", mist: "雾蓝", sand: "暖米", ink: "深蓝" }, "white") + pick("上下留白", "space", { small: "紧凑", regular: "标准", large: "宽松" }, "regular") : ""}
   ${n === "split" ? pick("图片位置", "side", { left: "靠左", right: "靠右" }, "left") : ["action", "text"].includes(n) ? pick("对齐", "side", { left: "左对齐", center: "居中", right: "右对齐" }, "left") : ""}
   ${n === "catalog" ? pick("产品分类", "group", { "": "全部分类", ...Object.fromEntries(Object.entries(state.groups).map(([k, v]) => [k, v[1]])) }, "") : ""}
-  ${qty ? pick(["gallery", "faq"].includes(n) ? "项目数量" : "显示上限", "count", Object.fromEntries([1, 2, 3, 4, 5, 6, 8, 9, 12].map((i) => [i, i + " 项"])), n === "articles" ? 2 : 3) : ""}
-  ${["gallery", "catalog", "press", "stories"].includes(n) ? pick("桌面列数", "cols", { 1: "一列", 2: "两列", 3: "三列", 4: "四列" }, 3) : ""}
+  ${qty ? pick(["features", "links", "gallery", "faq"].includes(n) ? "项目数量" : "显示上限", "count", Object.fromEntries([1, 2, 3, 4, 5, 6, 8, 9, 12].map((i) => [i, i + " 项"])), n === "articles" ? 2 : 3) : ""}
+  ${["features", "links", "gallery", "catalog", "press", "stories"].includes(n) ? pick("桌面列数", "cols", { 1: "一列", 2: "两列", 3: "三列", 4: "四列" }, 3) : ""}
   ${custom && !["picture", "gallery", "faq"].includes(n) ? `<label class="check"><input type="checkbox" data-prop="link" ${b.link === false ? "" : "checked"}>显示跳转按钮</label>` : ""}
   <p>${b.hidden ? "先恢复显示，再编辑内容。" : n === "main" ? "拖动可改变正文位置。保留正文可确保原页面功能正常。" : "点左侧画面中的标题、图片或按钮编辑内容。"} </p></div>`;
   }
   el.innerHTML = `<div class="row spread"><h2>页面布局</h2><button id="plusBlock" class="accent">${icon("plus")}添加模块</button></div>
+ <div class="row spread"><button class="border" id="chooseLook7">${looks7[activeLook][0]} · 换模板</button><button class="border" id="bundle7">组合版式</button></div>
  <p>${esc(pageTitle(page))} · ${rows.filter((x) => !x.hidden).length} 个可见模块<br>拖动排序，也可用上下箭头。结构与图片由五种语言共用，文字分别编辑。</p>
  <div id="structure">${rows
    .map(
@@ -1138,7 +1212,7 @@ function layoutPanel(el) {
      ) => `<div class="blockBox ${b === selectedRow ? "chosen" : ""}" data-row="${i}">
  <div draggable="true" class="blockTop"><button class="jumpBlock" data-task="locate"><small>${String(i + 1).padStart(2, "0")}</small>${blockLabels[b.type]}${b.hidden ? " · 已隐藏" : ""}</button>
  <button data-task="up" title="上移" ${!i ? "disabled" : ""}>${icon("up")}</button><button data-task="down" title="下移" ${i === rows.length - 1 ? "disabled" : ""}>${icon("down")}</button></div>
- ${b.id === "main" ? "" : `<div class="blockOps"><button data-task="locate">定位与设置</button>${newLabels[b.type] ? '<button data-task="copy">复制</button>' : ""}<button data-task="eye">${b.hidden ? "显示" : "隐藏"}</button><button data-task="delete">移除</button></div>`}
+ ${b.id === "main" ? (canReplace?`<div class="blockOps"><button data-task="eye">${b.hidden?"恢复原正文":"隐藏原正文"}</button></div>`:"") : `<div class="blockOps"><button data-task="locate">定位与设置</button>${newLabels[b.type] ? '<button data-task="copy">复制</button>' : ""}<button data-task="eye">${b.hidden ? "显示" : "隐藏"}</button><button data-task="delete">移除</button></div>`}
  ${b === selectedRow ? manage(b) : ""}</div>`,
    )
    .join("")}</div>
@@ -1148,6 +1222,42 @@ function layoutPanel(el) {
     notify("每页最多 48 个模块");
     return true;
   };
+
+  $("#chooseLook7").onclick=themePicker7;
+  $("#bundle7").onclick=()=>{
+    const sets=[
+      ["公司介绍","左右图文、图文卡片、联系横幅",["split","features","action"]],
+      ["新品展示","大图、产品列表、常见问题",["picture","catalog","faq"]],
+      ["案例故事","文本、画廊、左右图文、链接卡片",["text","gallery","split","links"]],
+      ["资讯中心","文章列表、新闻列表、联系横幅",["stories","press","action"]],
+    ];
+    const sources=Object.entries(vis.layouts).filter(([k,list])=>k!==page&&state.pages.includes(k)&&list.some(x=>newLabels[x.type]));
+    modal.innerHTML=`<div class="row spread"><h2>插入组合版式</h2><button id="cancel7">关闭</button></div>
+      <p>只增加模块，保留原页面。复制的内容可独立修改。发布前请替换示例内容并核对各语言。</p>
+      <label>选择组合<select id="set7">${sets.map(([name,desc],i)=>`<option value="${i}">${name} · ${desc}</option>`).join("")}${sources.map(([k],i)=>`<option value="p${i}">复制自定义模块 · ${esc(pageTitle(k))}</option>`).join("")}</select></label>
+      <label>插入位置<select id="insert7">${rows.map((b,i)=>`<option value="${i}">在 ${i+1} · ${blockLabels[b.type]} 前</option>`).join("")}<option selected value="${rows.length}">页面末尾</option></select></label>
+      <div class="row"><button class="primary" id="addSet7">插入模块</button></div>`;
+    $("#cancel7").onclick=()=>modal.close();
+    $("#addSet7").onclick=()=>{
+      const choice=$("#set7").value, slot=+$("#insert7").value;
+      const from=choice.startsWith("p") ? sources[+choice.slice(1)][1].filter(x=>newLabels[x.type]) :
+        sets[+choice][2].map((type,i)=>({type,tone:type==="action"?"ink":i%2?"mist":"white",side:i&&type==="split"?"right":"left"}));
+      if(rows.length+from.length>48){modal.close();return notify("每页最多 48 个模块")}
+      const added=from.map(row=>({...structuredClone(row),id:"b-"+crypto.randomUUID()}));
+      modal.close();
+      apply(()=>{
+        from.forEach(({id},i)=>{
+          if(!id)return;
+          for(const group of ["text","images","urls"])
+            for(const [k,v] of Object.entries(vis[group]))
+              if(k.split(":").includes(id))vis[group][k.replace(id,added[i].id)]=v;
+        });
+        rows.splice(slot,0,...added);
+      },added[0].id);
+    };
+    modal.showModal();
+  };
+
   $("#footerLinks").onclick = socialDialog;
   $("#plusBlock").onclick = () => {
     if (limit()) return;
@@ -1213,6 +1323,9 @@ function layoutPanel(el) {
           }
           if (!b.hidden && rows.filter((r) => !r.hidden).length === 1)
             return notify("请先添加或显示另一个模块");
+          if (!b.hidden && (b.id==="main"||rows.some(x=>x.id==="main"&&x.hidden)) &&
+              !rows.some(x=>x!==b && !x.hidden && !["catalog","stories","press"].includes(x.type)))
+            return notify("请先添加图文等固定模块或恢复原正文");
           if (op === "eye") return apply(() => (b.hidden = !b.hidden), b.id);
           ask(
             "移除" + blockLabels[b.type] + "？",
